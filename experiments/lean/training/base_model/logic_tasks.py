@@ -4,13 +4,9 @@
 """
 Logic-task generator with truly random variable names.
 
-Design rationale:
-- Variable names are fully random, drawn from no predefined vocabulary.
-- The model must learn to
-  1. recognize the variable names in the goal (whatever they are),
-  2. find the matching hypothesis names among the premises,
-  3. combine them according to the logical rules,
-  so it learns pure logic rather than lexical preferences.
+Randomized names reduce reliance on a fixed vocabulary. Keep their random
+stream separate from the task and proof choices so the spelling of a name
+does not encode the random draw that selected the proof branch.
 
 Variable-name generation:
 1. random letter sequences: x, ab, xyz, qwerty
@@ -22,15 +18,27 @@ Hypothesis-name generation:
 1. h + digit: h0, h1, h2, ...
 2. short random names: m, n, k, j, ...
 
-This design ensures that variable names never seen during training are handled
-correctly at test time: the model has to learn position and structure instead
-of specific tokens.
 """
 
+import hashlib
 import random
 import string
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass
 from typing import List, Tuple
+
+
+SEED_PROTOCOL = "split-v2"
+LEGACY_SEED_PROTOCOL = "legacy-v1"
+
+
+def stream_seed(seed: int, purpose: str, seed_protocol: str = SEED_PROTOCOL) -> int:
+    """Reserve the original seed for task selection and derive stable substreams."""
+    if seed_protocol == LEGACY_SEED_PROTOCOL:
+        return int(seed)
+    if seed_protocol != SEED_PROTOCOL:
+        raise ValueError(f"unknown seed protocol: {seed_protocol}")
+    key = f"s5-lean:{seed_protocol}:{purpose}:{int(seed)}".encode("ascii")
+    return int.from_bytes(hashlib.sha256(key).digest(), "big")
 
 
 # ============================================================
@@ -129,6 +137,11 @@ class LogicSample:
     distractors: List[Tuple[str, str]]  # distractor premises
     goal: str  # goal
     tactic: str  # proof tactic
+    # The render seed must stay out of the serialized proof and training fields.
+    render_seed: InitVar[int | None] = None
+
+    def __post_init__(self, render_seed: int | None) -> None:
+        self._sample_seed = render_seed
 
     def to_input_output(
         self,
@@ -139,8 +152,12 @@ class LogicSample:
         """Convert to the input/output format."""
         # Build the premises section (real premises mixed with distractors)
         all_premises = self.premises + self.distractors
+        sample_seed = getattr(self, "_sample_seed", None)
+        if sample_seed is not None:
+            seed = sample_seed if premise_order_seed is None else premise_order_seed
+            premise_order_seed = stream_seed(seed, "premises")
         if premise_order_seed is None:
-            # Preserve the released generator's Stage-A behavior.
+            # Legacy Stage A and manually constructed samples.
             random.shuffle(all_premises)
         else:
             # Stage B needs the rendered sample text to be a pure function of
@@ -174,20 +191,29 @@ class LogicSample:
 # ============================================================
 
 class TrulyRandomDatasetGenerator:
-    """
-    Generate logic proof datasets with fully random variable names.
+    """Generate logic proofs. Use legacy-v1 only to replay historical samples."""
 
-    Core principles:
-    1. variable names are fully random, drawn from no vocabulary
-    2. the model must learn pure logic, not lexical patterns
-    3. distractor premises increase difficulty
-    """
-
-    def __init__(self, seed: int = 42, n_distractors: int = 2):
-        self.seed = seed
-        self.name_gen = TrulyRandomNameGenerator(seed)
+    def __init__(
+        self, seed: int = 42, n_distractors: int = 2, *, seed_protocol: str = SEED_PROTOCOL,
+    ):
+        self.seed = int(seed)
         self.n_distractors = n_distractors
-        self.rng = random.Random(seed)
+        self.seed_protocol = seed_protocol
+        self.name_gen = TrulyRandomNameGenerator(stream_seed(seed, "names", seed_protocol))
+        self.rng = random.Random(stream_seed(seed, "branch", seed_protocol))
+        # Only the original generator consumed a branch draw to pick an implicit task.
+        self._task_rng = self.rng if seed_protocol == LEGACY_SEED_PROTOCOL else None
+        self._sample_index = 0
+
+    def _sample(self, **fields) -> LogicSample:
+        # A reused generator also needs a fresh, repeatable shuffle for each sample.
+        seed = None
+        if self.seed_protocol == SEED_PROTOCOL:
+            seed = self.seed
+            if self._sample_index:
+                seed = stream_seed(seed, f"sample-{self._sample_index}")
+            self._sample_index += 1
+        return LogicSample(render_seed=seed, **fields)
 
     def _get_random_props(self, n: int) -> List[str]:
         """Get n random proposition names."""
@@ -222,7 +248,7 @@ class TrulyRandomDatasetGenerator:
         goal = f"{p} ∧ {q}"
         tactic = f"exact And.intro {h1} {h2}"
 
-        return LogicSample(
+        return self._sample(
             task_type='S_and',
             props=[p, q],
             hyps=[h1, h2],
@@ -248,7 +274,7 @@ class TrulyRandomDatasetGenerator:
         goal = f"{p} ∨ {q}"
         tactic = f"exact Or.inl {h}"
 
-        return LogicSample(
+        return self._sample(
             task_type='S_or_l',
             props=[p, q],
             hyps=[h],
@@ -272,7 +298,7 @@ class TrulyRandomDatasetGenerator:
         goal = f"{p} ∨ {q}"
         tactic = f"exact Or.inr {h}"
 
-        return LogicSample(
+        return self._sample(
             task_type='S_or_r',
             props=[p, q],
             hyps=[h],
@@ -296,7 +322,7 @@ class TrulyRandomDatasetGenerator:
         goal = p
         tactic = f"exact {h}"
 
-        return LogicSample(
+        return self._sample(
             task_type='S_id',
             props=[p],
             hyps=[h],
@@ -333,7 +359,7 @@ class TrulyRandomDatasetGenerator:
             goal = f"({p} ∧ {q}) ∨ {r}"
             tactic = f"exact Or.inr {h}"
 
-        return LogicSample(
+        return self._sample(
             task_type='T_and_or',
             props=[p, q, r],
             hyps=[h1, h2] if len(premises) > 1 else [h1],
@@ -364,7 +390,7 @@ class TrulyRandomDatasetGenerator:
             goal = f"({p} ∨ {q}) ∧ {r}"
             tactic = f"exact And.intro (Or.inr {h1}) {h2}"
 
-        return LogicSample(
+        return self._sample(
             task_type='T_or_and',
             props=[p, q, r],
             hyps=[h1, h2],
@@ -388,7 +414,7 @@ class TrulyRandomDatasetGenerator:
         goal = f"({p} ∧ {q}) ∧ {r}"
         tactic = f"exact And.intro (And.intro {h1} {h2}) {h3}"
 
-        return LogicSample(
+        return self._sample(
             task_type='T_nested_and',
             props=[p, q, r],
             hyps=[h1, h2, h3],
@@ -421,7 +447,7 @@ class TrulyRandomDatasetGenerator:
             premises = [(h, r)]
             tactic = f"exact Or.inr {h}"
 
-        return LogicSample(
+        return self._sample(
             task_type='T_nested_or',
             props=[p, q, r],
             hyps=[h],
@@ -452,7 +478,7 @@ class TrulyRandomDatasetGenerator:
             premises = [(h1, r), (h2, s)]
             tactic = f"exact Or.inr (And.intro {h1} {h2})"
 
-        return LogicSample(
+        return self._sample(
             task_type='T_and_or_and',
             props=[p, q, r, s],
             hyps=[h1, h2],
@@ -475,7 +501,7 @@ class TrulyRandomDatasetGenerator:
         tactic = (
             f"exact And.intro (And.intro (And.intro {h1} {h2}) {h3}) {h4}"
         )
-        return LogicSample(
+        return self._sample(
             task_type="D3_nested_and",
             props=[p, q, r, s],
             hyps=[h1, h2, h3, h4],
@@ -498,7 +524,7 @@ class TrulyRandomDatasetGenerator:
         else:
             premises = [(h, q)]
             tactic = f"exact Or.inl (Or.inl (Or.inr {h}))"
-        return LogicSample(
+        return self._sample(
             task_type="D3_nested_or",
             props=[p, q, r, s],
             hyps=[h],
@@ -517,7 +543,7 @@ class TrulyRandomDatasetGenerator:
         premises = [(h1, p), (h2, q), (h3, s)]
         goal = f"(({p} ∧ {q}) ∨ {r}) ∧ {s}"
         tactic = f"exact And.intro (Or.inl (And.intro {h1} {h2})) {h3}"
-        return LogicSample(
+        return self._sample(
             task_type="D3_alternating",
             props=[p, q, r, s],
             hyps=[h1, h2, h3],
@@ -547,7 +573,9 @@ class TrulyRandomDatasetGenerator:
         }
 
         if task_type is None:
-            task_type = self.rng.choice(list(generators.keys()))
+            if self._task_rng is None:
+                self._task_rng = random.Random(self.seed)
+            task_type = self._task_rng.choice(list(generators.keys()))
 
         return generators[task_type]()
 

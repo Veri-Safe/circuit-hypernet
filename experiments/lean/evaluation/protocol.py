@@ -1,9 +1,7 @@
 """Frozen task generation and strict exact-match evaluation for S5.
 
-The implementation intentionally mirrors the public
-``circuit-extraction-stability`` SFT/evaluation code.  Atomic-only changes only
-the training task pool; validation and test evaluation still cover all nine
-task families.
+Task schedules follow the original SFT/evaluation recipe. New samples use
+separate random streams for names, proof choices, formatting and shuffling.
 """
 
 from __future__ import annotations
@@ -15,7 +13,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
 
-from .logic_tasks import TrulyRandomDatasetGenerator
+from .logic_tasks import SEED_PROTOCOL, TrulyRandomDatasetGenerator, stream_seed
 
 
 ATOMIC_TASKS: tuple[str, ...] = ("S_and", "S_or_l", "S_or_r", "S_id")
@@ -101,6 +99,7 @@ def generate_sample(
     n_distractors: int = 2,
     renderer_version: str = STAGE_B_LEGACY_RENDERER_VERSION,
     surface_family: str = "narrow",
+    seed_protocol: str = SEED_PROTOCOL,
 ) -> tuple[str, str]:
     """Generate one public narrow or expanded-family sample.
 
@@ -114,16 +113,15 @@ def generate_sample(
     family = validate_surface_family(surface_family)
     if family != "narrow" and renderer_version != STAGE_B_LEGACY_RENDERER_VERSION:
         raise ValueError("expanded families require the public Stage-1 renderer")
-    variant_rng = random.Random(int(seed))
     if family == "narrow":
         variant = "base"
     elif family == "broad_medium":
-        variant = variant_rng.choices(
+        variant = random.Random(stream_seed(seed, "surface", seed_protocol)).choices(
             ["base", "distractor_heavy", "goal_first_input", "long_names"],
             weights=[0.40, 0.20, 0.20, 0.20],
         )[0]
     else:
-        variant = variant_rng.choices(
+        variant = random.Random(stream_seed(seed, "surface", seed_protocol)).choices(
             [
                 "base",
                 "distractor_heavy",
@@ -138,6 +136,7 @@ def generate_sample(
         task_type,
         seed,
         surface_variant=variant,
+        seed_protocol=seed_protocol,
         n_distractors=n_distractors,
         renderer_version=renderer_version,
     )
@@ -151,6 +150,7 @@ def generate_sample_variant(
     n_distractors: int = 2,
     renderer_version: str = STAGE_B_LEGACY_RENDERER_VERSION,
     deterministic_premise_order: bool = False,
+    seed_protocol: str = SEED_PROTOCOL,
 ) -> tuple[str, str]:
     """Generate one sample with an explicitly frozen public surface variant.
 
@@ -177,6 +177,7 @@ def generate_sample_variant(
     generator = TrulyRandomDatasetGenerator(
         seed=int(seed),
         n_distractors=6 if variant == "distractor_heavy" else int(n_distractors),
+        seed_protocol=seed_protocol,
     )
     seeded_premises = renderer_version != STAGE_B_LEGACY_RENDERER_VERSION
     public_props = renderer_version != STAGE_B_RENDERER_VERSION_V1
@@ -448,6 +449,7 @@ def stage_b_sampler_provenance(
             sample_counts[task] += 1
     provenance = {
         "version": STAGE_B_SAMPLER_VERSION,
+        "seed_protocol": SEED_PROTOCOL,
         "renderer_version": str(renderer_version),
         "task_to_id": {task: TASK_TO_ID[task] for task in ALL_TASKS},
         "train_tasks": list(validate_task_types(train_tasks)),

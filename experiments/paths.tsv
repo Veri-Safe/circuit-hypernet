@@ -251,6 +251,7 @@ s5_lean_circuit/tests/test_four_way_token_probe_experiment.py	experiments/lean/t
 s5_lean_circuit/tests/test_fresh_circuit.py	experiments/lean/tests/test_fresh_circuit.py
 s5_lean_circuit/tests/test_hypernet_formal_components.py	experiments/lean/tests/test_hypernet_formal_components.py
 s5_lean_circuit/tests/test_hypernet_runtime.py	experiments/lean/tests/test_hypernet_runtime.py
+s5_lean_circuit/tests/test_logic_seed_streams.py	experiments/lean/tests/test_logic_seed_streams.py
 s5_lean_circuit/tests/test_published_replay.py	experiments/lean/tests/test_published_replay.py
 s5_lean_circuit/tests/test_release_recipes.py	experiments/lean/tests/test_release_recipes.py
 s5_lean_circuit/upstream/circuit-extraction-stability/LICENSE	experiments/lean/licenses/circuit-extraction-stability/LICENSE
