@@ -21,8 +21,7 @@ from s5_lean_circuit.hypernet.losses import causal_loss_stats_per_example, lora_
 from s5_lean_circuit.hypernet.raw_weight import build_s5_raw_weight_cache
 from s5_lean_circuit.hypernet.runtime import S5HyperNet, sha256_file
 from s5_lean_circuit.modeling import build_model
-from s5_lean_circuit.generate import check_seed_protocol
-from s5_lean_circuit.protocol import SEED_PROTOCOL, create_stage1_training_batch, stage1_training_samples
+from s5_lean_circuit.protocol import create_stage1_training_batch, stage1_training_samples
 
 
 ROOT = Path(__file__).resolve().parent
@@ -107,11 +106,6 @@ def load_model(run_dir: Path, method: str, stage: str, held_out: str, device: to
     run_dir = Path(run_dir)
     path = checkpoint_path(run_dir, method, stage, held_out)
     config, obj = _payload(path)
-    # Pre-split checkpoints and their original data have no protocol marker.
-    if "seed_protocol" in config or (run_dir / "data/seed_protocol.txt").exists():
-        check_seed_protocol(run_dir / "data")
-        if config.get("seed_protocol") != SEED_PROTOCOL:
-            raise ValueError("Checkpoint and data use different seed protocols")
     expected = (method, stage, held_out)
     for item in (config, obj):
         if (item["method"], item["stage"], item["held_out"]) != expected:
@@ -305,10 +299,8 @@ def train(run_dir, config, device, micro_batch_size=None, eval_batch_size=16):
     if config["smoke"]:
         torch.set_num_threads(1)
     data = run_dir / "data"
-    check_seed_protocol(data)
     if (data / ".smoke").exists() != config["smoke"]:
         raise ValueError("Use separate run directories for smoke checks and full runs")
-    config["seed_protocol"] = SEED_PROTOCOL
     config["tokenizer_sha256"] = sha256_file(data / "tokenizer.model")
     tokenizer = SentencePieceProcessor(model_file=str(data / "tokenizer.model"))
     if [tokenizer.pad_id(), tokenizer.unk_id(), tokenizer.bos_id(), tokenizer.eos_id()] != [0, 1, 2, 3]:

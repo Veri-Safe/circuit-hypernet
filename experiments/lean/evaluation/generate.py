@@ -29,19 +29,16 @@ def suite_base(seed, number):
     return 10**12 + seed * 100_000 + (number - 1) * 50_000
 
 
-def check_seed_protocol(folder, *, initialize=False):
-    """Keep newly generated data separate from historical, unmarked runs."""
-    marker = folder / "seed_protocol.txt"
-    if initialize and not any(folder.iterdir()):
-        marker.write_text(p.SEED_PROTOCOL + "\n", encoding="ascii")
-    if not marker.is_file() or marker.read_text(encoding="ascii").strip() != p.SEED_PROTOCOL:
-        raise ValueError(f"Expected {p.SEED_PROTOCOL} data in {folder}. Use a fresh run directory.")
-
-
 def fixed_rows(start, per_task=500):
-    samples = p.create_evaluation_dataset(samples_per_task=per_task, seed_base=start)
-    return [dict(task=s.task_type, seed=s.seed, query=s.input_text, response=s.output_text)
-            for s in samples]
+    # The narrow renderer shuffles premises using Python's global RNG.
+    state = random.getstate()
+    random.seed(42)
+    try:
+        samples = p.create_evaluation_dataset(samples_per_task=per_task, seed_base=start)
+        return [dict(task=s.task_type, seed=s.seed, query=s.input_text, response=s.output_text)
+                for s in samples]
+    finally:
+        random.setstate(state)
 
 
 def training_rows(kind, per_task):
@@ -57,15 +54,21 @@ def training_rows(kind, per_task):
         renderer = p.STAGE_B_LEGACY_RENDERER_VERSION
     else:
         raise ValueError(kind)
-    for item in assignments:
-        query, response = p.generate_sample(item.task_type, item.seed, renderer_version=renderer)
-        yield dict(task=item.task_type, seed=item.seed, query=query, response=response)
+    state = random.getstate()
+    random.seed(42)
+    try:
+        for item in assignments:
+            query, response = p.generate_sample(item.task_type, item.seed, renderer_version=renderer)
+            yield dict(task=item.task_type, seed=item.seed, query=query, response=response)
+    finally:
+        random.setstate(state)
 
 
 def train_tokenizer(target, samples):
     import sentencepiece as spm
     with tempfile.TemporaryDirectory(dir=target.parent) as folder:
         corpus = Path(folder) / "corpus.txt"
+        random.seed(42)
         with corpus.open("w", encoding="utf-8", newline="\n") as stream:
             for i in range(samples):
                 seed = 42 + i
@@ -118,7 +121,6 @@ def main():
     flag = folder / ".smoke"
     if flag.exists() != args.smoke and any(folder.iterdir()):
         parser.error("Use separate run directories for smoke and full training")
-    check_seed_protocol(folder, initialize=True)
     if args.smoke:
         flag.touch()
     parts = ["tokenizer", "validation", "atomic", "composition", "suites"] if args.part == "all" else [args.part]

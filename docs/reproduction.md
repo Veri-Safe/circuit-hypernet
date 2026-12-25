@@ -2,20 +2,6 @@
 
 Use Python 3.11 or later. Run the commands below from the checkout root in a clean environment. The [Lean guide](../experiments/lean/README.md) builds the tokenizer, data, Base model, circuit features and adapters locally. The [ARC-AGI-1 guide](../experiments/arc_agi_1/README.md) lists the external model, datasets, libraries and preparation steps for the grid experiments.
 
-## Lean seed protocol
-
-New runs use `split-v2`. The sample seed still selects the task. Separate deterministic
-streams control names, proof branches, surface variants and premise order. Keep
-`PYTHONHASHSEED=42` for the original proposition declaration order. Use an empty
-run directory to regenerate the tokenizer, data and dependent artifacts. The file
-`data/seed_protocol.txt` and the training configuration record the protocol.
-
-The published scores predate this change. For a full historical replay, use
-[the original release](https://github.com/Veri-Safe/circuit-hypernet/tree/fe3d77d47019de32ea39e647b3843fe55a6de4bc)
-in a separate workspace. For individual samples, pass `seed_protocol="legacy-v1"`
-to `generate_sample` and restore the original renderer and global shuffle state.
-The `--check` command verifies suite definitions only. It does not score a model.
-
 ## Check the installation
 
 ```sh
