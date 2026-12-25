@@ -6,7 +6,7 @@
 
 *Preprint. December 21, 2026.*
 
-[Read the blog](https://hitzjq.github.io/Circuit-HyperNet-Blog/) · [View the PDF](Circuit-HyperNet.pdf) · [Experiment code](https://github.com/Veri-Safe/circuit-hypernet) · [DOI 10.5281/zenodo.24566714](https://doi.org/10.5281/zenodo.24566714)
+[Read the blog](https://hitzjq.github.io/Circuit-HyperNet-Blog/) · [View the PDF](Circuit-HyperNet.pdf) · [Experiment code](https://github.com/Veri-Safe/circuit-hypernet) · [DOI 10.5281/zenodo.25627093](https://doi.org/10.5281/zenodo.25627093)
 
 ## Supporting results
 

@@ -524,7 +524,7 @@ We used AI coding and writing assistants to help write scripts for experiments a
 
 This work investigates how a model’s internal computation can inform temporary weight updates and help researchers identify features that affect its behavior. The reported evaluations concern first tactics and puzzle grids. An incorrect proof step can still follow a correct opening, and a candidate feature that matters on one set of tasks can also affect others. These limitations matter if generated updates or feature rankings are used to make decisions about the reliability of a model.
 
-[Code](https://github.com/Veri-Safe/circuit-hypernet) · [Download PDF](https://hitzjq.github.io/Circuit-HyperNet-Blog/Circuit-HyperNet.pdf) · [DOI 10.5281/zenodo.24566714](https://doi.org/10.5281/zenodo.24566714)
+[Code](https://github.com/Veri-Safe/circuit-hypernet) · [Download PDF](https://hitzjq.github.io/Circuit-HyperNet-Blog/Circuit-HyperNet.pdf) · [DOI 10.5281/zenodo.25627093](https://doi.org/10.5281/zenodo.25627093)
 
 ---
 

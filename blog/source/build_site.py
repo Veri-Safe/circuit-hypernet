@@ -301,7 +301,7 @@ html = '''<!doctype html>
   <meta name="citation_publication_date" content="2026/12/21">
   <meta property="article:modified_time" content="2026-12-24">
   <meta name="citation_pdf_url" content="https://hitzjq.github.io/Circuit-HyperNet-Blog/Circuit-HyperNet.pdf">
-  <meta name="citation_doi" content="10.5281/zenodo.24566714">
+  <meta name="citation_doi" content="10.5281/zenodo.25627093">
   <meta name="citation_title" content="__ARTICLE_TITLE__">
   <meta name="citation_author" content="Junqi Zhang">
   <meta name="citation_author_institution" content="Peking University">
@@ -330,7 +330,7 @@ html = '''<!doctype html>
         <p class="author-note">Correspondence to: <sup>†</sup>Jie Fu &lt;<a href="mailto:jie.fu@iquestlab.com">jie.fu@iquestlab.com</a>&gt;.</p>
         <p class="preprint-date"><em>Preprint. December 21, 2026.</em></p>
       </div>
-      <div class="hero-meta"><a class="repo-link" href="https://github.com/Veri-Safe/circuit-hypernet" target="_blank" rel="noopener noreferrer" aria-label="View Circuit-HyperNet code on GitHub"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z"/></svg>Code</a><a class="repo-link" href="Circuit-HyperNet.pdf" download>Download PDF</a><a class="repo-link" href="https://doi.org/10.5281/zenodo.24566714" aria-label="Report DOI 10.5281/zenodo.24566714">DOI</a></div>
+      <div class="hero-meta"><a class="repo-link" href="https://github.com/Veri-Safe/circuit-hypernet" target="_blank" rel="noopener noreferrer" aria-label="View Circuit-HyperNet code on GitHub"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z"/></svg>Code</a><a class="repo-link" href="Circuit-HyperNet.pdf" download>Download PDF</a><a class="repo-link" href="https://doi.org/10.5281/zenodo.25627093" aria-label="Report DOI 10.5281/zenodo.25627093">DOI</a></div>
     </div>
     <div class="reading-layout">
       <aside class="contents" aria-label="On this page"><p class="contents-label">IN THIS ARTICLE</p>__NAV__<a class="download-link" href="article_en.md" download>Full article as Markdown <span aria-hidden="true">↓</span></a></aside>
