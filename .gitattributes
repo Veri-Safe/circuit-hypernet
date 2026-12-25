@@ -1,0 +1,4 @@
+# Keep byte-stable source files across platforms.
+* -text
+*.sh text eol=lf
+experiments/arc_agi_1/training/generator/configs/*.yaml text eol=lf

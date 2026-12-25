@@ -1,0 +1,12 @@
+# Dependencies for CPU checks and the Lean pipeline.
+torch
+numpy
+safetensors
+sentencepiece
+PyYAML
+pytest
+transformers
+networkx
+filelock
+huggingface-hub
+tqdm

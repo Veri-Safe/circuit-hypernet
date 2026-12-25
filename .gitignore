@@ -1,0 +1,25 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.py[cod]
+*.egg-info/
+.env
+.env.*
+*.safetensors
+*.pt
+*.pth
+*.bin
+/.circuit-workspace/
+
+# Keep generated runs and reports outside the release.
+/outputs/
+/logs/
+/runs/
+/experiments/*/results/*
+!/experiments/lean/results/atomic_probes/
+/experiments/lean/results/atomic_probes/*
+!/experiments/lean/results/atomic_probes/REPORT.md
+*.log
+*.jsonl
+metrics.json

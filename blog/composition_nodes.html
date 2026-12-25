@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Feature selection and ablation. · Circuit-HyperNet</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=25">
+</head>
+<body>
+  <a class="skip-link" href="#note-content">Skip to note</a>
+  <header class="site-header">
+    <a class="wordmark" href="index.html#top"><svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true"><path d="M7 8 16 5 25 13 16 25 7 20 7 8 16 15 25 13M16 5v20M7 20l18-7" fill="none" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor"><circle cx="7" cy="8" r="3"/><circle cx="16" cy="5" r="3"/><circle cx="25" cy="13" r="3"/><circle cx="16" cy="25" r="3"/><circle cx="7" cy="20" r="3"/></g><circle cx="16" cy="15" r="3" fill="#cb9d86"/></svg><span>Circuit-HyperNet</span></a>
+    <a class="header-link" href="index.html#section-4-3">Back to article <span aria-hidden="true">←</span></a>
+  </header>
+  <main class="note-main" id="note-content">
+    <div class="note-header">
+      <a class="note-back" href="index.html#section-4-3"><span aria-hidden="true">←</span> Back to Section 4.3 · Compositional analysis</a>
+      <h1>Feature selection and ablation.</h1>
+      <div class="note-meta"><span>Circuit-HyperNet</span><span class="meta-divider" aria-hidden="true">·</span><a href="composition_nodes_en.md" download>Download Markdown <span aria-hidden="true">↓</span></a></div>
+    </div>
+    <article class="note-body article" aria-label="Feature selection and ablation.">
+<p>For each held-out family, we use development data to select equally sized groups of task-specific SAE features in both models. We remove the selected features’ decoded contributions at all 272 slots, retain the SAE reconstruction residual, and regenerate LoRA. We pair each ablation with an unmodified run using the same batch size.</p>
+<p><strong>Table 10.</strong> Correct counts over ten test suites. Each row covers 5,000 target problems, 20,000 atomic problems and 20,000 seen compositions. Changes are post-ablation minus pre-ablation accuracy in percentage points. Group sizes match across models within each target.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th colspan="3" scope="colgroup"></th>
+<th colspan="3" scope="colgroup">Correct before → after</th>
+<th colspan="3" scope="colgroup">Accuracy change (pp)</th>
+</tr>
+<tr>
+<th scope="col"><strong>Held out</strong></th>
+<th scope="col"><strong>Generator</strong></th>
+<th scope="col" style="text-align: right;"><strong>Features</strong></th>
+<th scope="col" style="text-align: right;"><strong>Target</strong></th>
+<th scope="col" style="text-align: right;"><strong>Atomic</strong></th>
+<th scope="col" style="text-align: right;"><strong>Seen</strong></th>
+<th scope="col" style="text-align: right;"><strong>Target</strong></th>
+<th scope="col" style="text-align: right;"><strong>Atomic</strong></th>
+<th scope="col" style="text-align: right;"><strong>Seen</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>And-Or</td>
+<td>C-HyperNet</td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">2118 → 767</td>
+<td style="text-align: right;">15701 → 15675</td>
+<td style="text-align: right;">17510 → 17427</td>
+<td style="text-align: right;">−27.02</td>
+<td style="text-align: right;">−0.13</td>
+<td style="text-align: right;">−0.42</td>
+</tr>
+<tr>
+<td></td>
+<td>Query-only</td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">661 → 343</td>
+<td style="text-align: right;">14264 → 13391</td>
+<td style="text-align: right;">14596 → 6745</td>
+<td style="text-align: right;">−6.36</td>
+<td style="text-align: right;">−4.37</td>
+<td style="text-align: right;">−39.26</td>
+</tr>
+<tr>
+<td>Nested OR</td>
+<td>C-HyperNet</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1223 → 827</td>
+<td style="text-align: right;">15368 → 16061</td>
+<td style="text-align: right;">16402 → 15353</td>
+<td style="text-align: right;">−7.92</td>
+<td style="text-align: right;">+3.47</td>
+<td style="text-align: right;">−5.25</td>
+</tr>
+<tr>
+<td></td>
+<td>Query-only</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1116 → 203</td>
+<td style="text-align: right;">15967 → 16661</td>
+<td style="text-align: right;">15577 → 6380</td>
+<td style="text-align: right;">−18.26</td>
+<td style="text-align: right;">+3.47</td>
+<td style="text-align: right;">−45.99</td>
+</tr>
+</tbody>
+</table></div>
+<h4>And-Or proofs before and after ablation</h4>
+<p><strong>Paired And-Or problems.</strong> We use 500 fixed triplets outside the feature search. Each triplet tests <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>∧</mo><mi>q</mi></mrow><annotation encoding="application/x-tex">p\land q</annotation></semantics></math> given <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>,</mo><mi>q</mi></mrow><annotation encoding="application/x-tex">p,q</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>∨</mo><mi>r</mi></mrow><annotation encoding="application/x-tex">p\lor r</annotation></semantics></math> given <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>∧</mo><mi>q</mi><mo stretchy="false" form="postfix">)</mo><mo>∨</mo><mi>r</mi></mrow><annotation encoding="application/x-tex">(p\land q)\lor r</annotation></semantics></math> given <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>,</mo><mi>q</mi></mrow><annotation encoding="application/x-tex">p,q</annotation></semantics></math>. An initial OR-L control supplied a proof of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>∧</mo><mi>q</mi></mrow><annotation encoding="application/x-tex">p\land q</annotation></semantics></math> and kept the nested goal. C-HyperNet solved none of those 500 controls before ablation. We replaced only that control with the atomic OR-L problem.</p>
+<p><strong>Before ablation.</strong> In a post hoc analysis, we identify 217 triplets on which both models correctly solve A and B. We compare their performance on C within this subset.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">C-HyperNet on C</th>
+<th scope="col" style="text-align: right;">Query-only correct</th>
+<th scope="col" style="text-align: right;">Query-only incorrect</th>
+<th scope="col" style="text-align: right;">Total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Correct</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">109</td>
+<td style="text-align: right;">147</td>
+</tr>
+<tr>
+<td>Incorrect</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">67</td>
+<td style="text-align: right;">70</td>
+</tr>
+<tr>
+<td>Total</td>
+<td style="text-align: right;">41</td>
+<td style="text-align: right;">176</td>
+<td style="text-align: right;">217</td>
+</tr>
+</tbody>
+</table></div>
+<p>C-HyperNet achieves 67.74% accuracy on C, compared with 18.89% for Query-only, a difference of 48.85 percentage points. Among the 112 cases where the models disagree on C, C-HyperNet succeeds in 109 and Query-only in only three.</p>
+<p><strong>After ablation.</strong> Of the 216 triplets C-HyperNet initially solved in full, 214 retained both atomic answers and 139 of these lost the nested answer. The corresponding counts for Query-only are 42, 38 and 30 (Table 8).</p>
+<p>Among the 38 triplets both models initially solved in full, both lost the nested answer in 20 cases, C-HyperNet alone in three, Query-only alone in ten and neither in five. Both retained both atomic answers on 34 triplets, including 17 of the 20 shared losses. On the original 38 triplets, the difference in nested loss rates (C-HyperNet minus Query-only) is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>18.42</mn></mrow><annotation encoding="application/x-tex">-18.42</annotation></semantics></math> percentage points. A conservative 95% interval from simultaneous exact binomial bounds on the discordant probabilities is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>−</mi><mn>44.13</mn><mo>,</mo><mn>11.40</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[-44.13,11.40]</annotation></semantics></math>.</p>
+<p><strong>All nested problems.</strong> Across all 500 triplets, correct counts for AND, OR-L and And-Or change from 400, 378 and 316 to 398, 378 and 103 for C-HyperNet, and from 381, 327 and 80 to 367, 313 and 27 for Query-only. C-HyperNet loses 217 correct And-Or answers and gains four. Query-only loses 67 and gains 14. Table 11 classifies all losses regardless of the atomic answers.</p>
+<p><strong>Table 11.</strong> New errors across all 500 nested And-Or problems, regardless of atomic performance. Percentages use the number of correct-to-incorrect transitions in each column. Bold marks the most frequent pattern.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Error pattern</th>
+<th scope="col" style="text-align: right;">C-HyperNet</th>
+<th scope="col" style="text-align: right;">Query-only</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wrong outer constructor, intact inner proof</td>
+<td style="text-align: right;"><strong>164 (75.58%)</strong></td>
+<td style="text-align: right;">0 (0%)</td>
+</tr>
+<tr>
+<td>Inner proof alone</td>
+<td style="text-align: right;">0 (0%)</td>
+<td style="text-align: right;">1 (1.49%)</td>
+</tr>
+<tr>
+<td>Single AND with an unmatched closing parenthesis</td>
+<td style="text-align: right;">41 (18.89%)</td>
+<td style="text-align: right;"><strong>52 (77.61%)</strong></td>
+</tr>
+<tr>
+<td>Malformed output prefix</td>
+<td style="text-align: right;">8 (3.69%)</td>
+<td style="text-align: right;">6 (8.96%)</td>
+</tr>
+<tr>
+<td>Other errors</td>
+<td style="text-align: right;">4 (1.84%)</td>
+<td style="text-align: right;">8 (11.94%)</td>
+</tr>
+<tr>
+<td>Total errors</td>
+<td style="text-align: right;">217 (100%)</td>
+<td style="text-align: right;">67 (100%)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The dominant error pattern for each model remains nearly unchanged when we remove the requirement that both atomic problems be solved correctly.</p>
+<p><strong>Classifying first tactics.</strong> We retain the original exact-match scores. A wrong outer constructor requires a name beginning with <code>And.</code> followed by the complete parenthesized reference inner term, with both arguments in order. Extra arguments may follow. A single <code>And.intro</code> with an unmatched closing parenthesis and a malformed prefix are separate error categories. In a post hoc breakdown we also count answers that contain only <code>exact</code> followed by the correct inner proof. This occurs once in Query-only across all nested problems and never in the subset in Table 8.</p>
+    </article>
+  </main>
+  <footer class="site-footer"><span>Circuit-HyperNet</span><span>Article excerpt</span><a href="index.html#section-4-3">Back to article ←</a></footer>
+</body>
+</html>

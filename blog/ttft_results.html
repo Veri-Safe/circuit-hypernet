@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>3.5. Circuit-Guided Adaptation on ARC-AGI-1 · Circuit-HyperNet</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=25">
+</head>
+<body>
+  <a class="skip-link" href="#note-content">Skip to note</a>
+  <header class="site-header">
+    <a class="wordmark" href="index.html#top"><svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true"><path d="M7 8 16 5 25 13 16 25 7 20 7 8 16 15 25 13M16 5v20M7 20l18-7" fill="none" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor"><circle cx="7" cy="8" r="3"/><circle cx="16" cy="5" r="3"/><circle cx="25" cy="13" r="3"/><circle cx="16" cy="25" r="3"/><circle cx="7" cy="20" r="3"/></g><circle cx="16" cy="15" r="3" fill="#cb9d86"/></svg><span>Circuit-HyperNet</span></a>
+    <a class="header-link" href="index.html#section-3-5">Back to article <span aria-hidden="true">←</span></a>
+  </header>
+  <main class="note-main" id="note-content">
+    <div class="note-header">
+      <a class="note-back" href="index.html#section-3-5"><span aria-hidden="true">←</span> Back to Section 3.5 · Main experiments</a>
+      <h1>3.5. Circuit-Guided Adaptation on ARC-AGI-1</h1>
+      <div class="note-meta"><span>Circuit-HyperNet</span><span class="meta-divider" aria-hidden="true">·</span><a href="ttft_results_en.md" download>Download Markdown <span aria-hidden="true">↓</span></a></div>
+    </div>
+    <article class="note-body article" aria-label="3.5. Circuit-Guided Adaptation on ARC-AGI-1">
+<p>To test whether the approach extends beyond symbolic logic proofs, we evaluate C-HyperNet on <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1911.01547">ARC-AGI-1</a> (Chollet, 2019). Each task provides examples of a grid transformation and asks the model to apply the same rule to a new input grid. We either apply the generated LoRA adapter directly or use it to initialize test-time fine-tuning (TTFT).</p>
+<p>Our backbone is Qwen3-4B (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2505.09388">Yang et al., 2025</a>) trained on <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2404.07353">RE-ARC</a> (Hodel, 2024) data, following a grid-adaptation pipeline derived from <a target="_blank" rel="noopener noreferrer" href="https://github.com/1ytic/NVARC/blob/main/nvarc_2025.pdf">NVARC (Sorokin &amp; Puget, 2025)</a>.</p>
+<p>We evaluate all 400 public validation tasks (419 test inputs) using task-averaged exact@2. A prediction is correct if either of the two selected candidates exactly matches the target grid (Appendix B). The same validation set is used for checkpoint selection.</p>
+<h4>Applying the generated LoRA directly</h4>
+<p>C-HyperNet achieves 17.250% exact@2 and Query-only achieves 17.000% with the same training data and update budget. The frozen backbone scores 16.375%, and Direct SFT scores 17.125% under a different training budget.</p>
+<p>With the C-HyperNet checkpoint and prompts held fixed, shuffling circuit vectors across views reduces accuracy to 16.125% and disabling circuit conditioning reduces it to 15.000%. These results suggest that C-HyperNet uses circuit information when generating adapters for ARC tasks.</p>
+<h4>Using the generated LoRA as a warm start for TTFT</h4>
+<p>An ARC prediction receives no credit for a partially correct grid. If the generated adapter captures part of the transformation, it may still provide a useful starting point for learning from the task examples.</p>
+<p>Building on prior work on hypernetwork-generated initialization (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2211.12485">Phang et al., 2023</a>), we test whether a problem-specific initialization improves test-time fine-tuning (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1909.13231">Sun et al., 2020</a>, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2411.07279">Akyürek et al., 2025</a>).</p>
+<p>Both hypernetworks use signals from the original backbone to generate a LoRA adapter for that same backbone. For each ARC task, we fine-tune only the adapter on augmented versions of the task’s input–output examples (Appendix B).</p>
+<p>C-HyperNet initialization achieves 47.625% exact@2, 5.00 percentage points above standard initialization (42.625%) and 2.50 points above Query-only initialization (45.125%) (Table 4).</p>
+<p><strong>Table 4.</strong> Task-mean exact@2 on ARC-AGI-1 public validation. Direct inference uses no gradient updates. All TTFT runs use the original backbone.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Mode</th>
+<th scope="col">Backbone</th>
+<th scope="col">Adapter or control</th>
+<th scope="col" style="text-align: right;">Exact@2 (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Direct</td>
+<td>Original</td>
+<td>None</td>
+<td style="text-align: right;">16.375</td>
+</tr>
+<tr>
+<td></td>
+<td>Direct SFT</td>
+<td>None</td>
+<td style="text-align: right;">17.125</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>Query-only</td>
+<td style="text-align: right;">17.000</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>C-HyperNet</td>
+<td style="text-align: right;">17.250</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>Shuffled circuits</td>
+<td style="text-align: right;">16.125</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>Masked circuit</td>
+<td style="text-align: right;">15.000</td>
+</tr>
+<tr>
+<td>TTFT</td>
+<td>Original</td>
+<td>Standard init.</td>
+<td style="text-align: right;">42.625</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>Query-only init.</td>
+<td style="text-align: right;">45.125</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>C-HyperNet init.</td>
+<td style="text-align: right;">47.625</td>
+</tr>
+</tbody>
+</table></div>
+    </article>
+  </main>
+  <footer class="site-footer"><span>Circuit-HyperNet</span><span>Article excerpt</span><a href="index.html#section-3-5">Back to article ←</a></footer>
+</body>
+</html>

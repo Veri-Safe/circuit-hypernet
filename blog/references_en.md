@@ -1,0 +1,56 @@
+## References
+
+- Akyürek, E., Damani, M., Zweiger, A., Qiu, L., Guo, H., Pari, J., Kim, Y., and Andreas, J. [The Surprising Effectiveness of Test-Time Training for Few-Shot Learning](https://arxiv.org/abs/2411.07279). In *ICML*, 2025.
+- Ameisen, E., Lindsey, J., Pearce, A., Gurnee, W., Turner, N. L., Chen, B., Citro, C., Abrahams, D., Carter, S., Hosmer, B., Marcus, J., Sklar, M., Templeton, A., Bricken, T., McDougall, C., Cunningham, H., Henighan, T., Jermyn, A., Jones, A., Persic, A., Qi, Z., Ben Thompson, T., Zimmerman, S., Rivoire, K., Conerly, T., Olah, C., and Batson, J. [Circuit Tracing: Revealing Computational Graphs in Language Models](https://transformer-circuits.pub/2025/attribution-graphs/methods.html). *Transformer Circuits Thread*, 2025.
+- Belinkov, Y. [Probing Classifiers: Promises, Shortcomings, and Advances](https://aclanthology.org/2022.cl-1.7/). *Computational Linguistics*, 2022.
+- Bricken, T. et al. [Towards Monosemanticity: Decomposing Language Models With Dictionary Learning](https://transformer-circuits.pub/2023/monosemantic-features/). *Transformer Circuits Thread*, 2023.
+- Charakorn, R., Cetin, E., Tang, Y., and Lange, R. T. [Text-to-LoRA: Instant Transformer Adaption](https://proceedings.mlr.press/v267/charakorn25a.html). In *ICML*, 2025.
+- Charakorn, R., Cetin, E., Uesaka, S., and Lange, R. T. [Doc-to-LoRA: Learning to Instantly Internalize Contexts](https://arxiv.org/abs/2602.15902). arXiv:2602.15902, 2026.
+- Chollet, F. [On the Measure of Intelligence](https://arxiv.org/abs/1911.01547). arXiv:1911.01547, 2019.
+- Cunningham, H., Ewart, A., Riggs, L., Huben, R., and Sharkey, L. [Sparse Autoencoders Find Highly Interpretable Features in Language Models](https://arxiv.org/abs/2309.08600). arXiv:2309.08600, 2023.
+- de Moura, L. and Ullrich, S. [The Lean 4 Theorem Prover and Programming Language](https://doi.org/10.1007/978-3-030-79876-5_37). In *CADE*, 2021.
+- Dunefsky, J., Chlenski, P., and Nanda, N. [Transcoders Find Interpretable LLM Feature Circuits](https://proceedings.neurips.cc/paper_files/paper/2024/hash/2b8f4db0464cc5b6e9d5e6bea4b9f308-Abstract-Conference.html). In *NeurIPS*, 2024.
+- Dziri, N. et al. [Faith and Fate: Limits of Transformers on Compositionality](https://arxiv.org/abs/2305.18654). In *NeurIPS*, 2023.
+- Ha, D., Dai, A. M., and Le, Q. V. [HyperNetworks](https://openreview.net/forum?id=rkpACe1lx). In *ICLR*, 2017.
+- Han, X., Wang, Z., Zhao, B., Zhang, B., Li, J., Borth, D., Yu, R., Maron, H., Ye, Y., Yin, L., and Neri, F. [A survey of weight space learning: Understanding, representation, and generation](https://arxiv.org/abs/2603.10090). arXiv:2603.10090, 2026.
+- Hao, Y., Xu, M., Ye, C., Qin, J., Lu, S., Qin, Y., and Han, X. [LoFA: Learning to Predict Personalized Priors for Fast Adaptation of Visual Generative Models](https://arxiv.org/abs/2512.08785). In *CVPR*, 2026.
+- Hase, P., Bansal, M., Kim, B., and Ghandeharioun, A. [Does Localization Inform Editing? Surprising Differences in Causality-Based Localization vs. Knowledge Editing in Language Models](https://arxiv.org/abs/2301.04213). In *NeurIPS*, 2023.
+- He, Y., Zhao, Z., Zhou, K., Dai, B., Fu, J., and Yang, Y. [CodeCircuit: Toward Inferring LLM-Generated Code Correctness via Attribution Graphs](https://arxiv.org/abs/2602.07080). arXiv:2602.07080, 2026.
+- Hodel, M. [Addressing the Abstraction and Reasoning Corpus via Procedural Example Generation](https://arxiv.org/abs/2404.07353). arXiv:2404.07353, 2024. [RE-ARC repository](https://github.com/michaelhodel/re-arc).
+- Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., and Chen, W. [LoRA: Low-Rank Adaptation of Large Language Models](https://openreview.net/forum?id=nZeVKeeFYf9). In *ICLR*, 2022.
+- Ivison, H., Bhagia, A., Wang, Y., Hajishirzi, H., and Peters, M. E. [HINT: Hypernetwork Instruction Tuning for Efficient Zero- & Few-Shot Generalisation](https://aclanthology.org/2023.acl-long.631/). In *ACL*, 2023.
+- Keysers, D., Schärli, N., Scales, N., Buisman, H., Furrer, D., Kashubin, S., Momchev, N., Sinopalnikov, D., Stafiniak, L., Tihon, T., Tsarkov, D., Wang, X., van Zee, M., and Bousquet, O. [Measuring compositional generalization: A comprehensive method on realistic data](https://arxiv.org/abs/1912.09713). In *ICLR*, 2020.
+- Khan, A. A., Ramji, K., Naseem, T., Anwar, A., and Astudillo, R. F. [Learning to Predict Distributions over Weight Updates for Test-Time Adaptation](https://arxiv.org/abs/2610.01934). arXiv:2610.01934, 2026.
+- Kohli, H., Parthasarathy, S., Sun, H., and Yao, Y. [Loop, Think, & Generalize: Implicit Reasoning in Recurrent-Depth Transformers](https://arxiv.org/abs/2604.07822). In *COLM*, 2026.
+- Lake, B. and Baroni, M. [Generalization without systematicity: On the compositional skills of sequence-to-sequence recurrent networks](https://proceedings.mlr.press/v80/lake18a.html). In Dy, J. and Krause, A. (eds.), *ICML*, volume 80 of *Proceedings of Machine Learning Research*, pp. 2873–2882. PMLR, 2018.
+- Lanham, T. et al. [Measuring Faithfulness in Chain-of-Thought Reasoning](https://arxiv.org/abs/2307.13702). arXiv:2307.13702, 2023.
+- Li, Z. and Hoiem, D. [Learning without Forgetting](https://arxiv.org/abs/1606.09282). In *ECCV*, 2016.
+- Liang, J., Jin, X., and Pan, L. [Beyond the Training Horizon: Mechanisms and Limits of Length Generalization in Looped Transformers](https://arxiv.org/abs/2609.33144). arXiv:2609.33144, 2026.
+- Liu, Y., Wang, X., Mao, Y., Gelberg, Y., Maron, H., and Zhang, M. [SHINE: A scalable in-context hypernetwork for mapping context to LoRA in a single pass](https://proceedings.mlr.press/v306/liu26ek.html). In *ICML*, 2026.
+- Marks, S. et al. [Sparse Feature Circuits: Discovering and Editing Interpretable Causal Graphs in Language Models](https://arxiv.org/abs/2403.19647). In *ICLR*, 2025.
+- Mehta, Y., Singh, C., Xu, W., Antonello, R. J., Flinker, A., Mesgarani, N., Bonner, M. F., Jojic, N., and Gao, J. [Interpretable Weight-Space Programming Builds Transparent Transformers and Brain Encoding Models (iWSP)](https://arxiv.org/abs/2611.18114). arXiv:2611.18114, 2026.
+- Phang, J., Mao, Y., He, P., and Chen, W. [HyperTuning: Toward Adapting Large Language Models without Back-propagation](https://arxiv.org/abs/2211.12485). In *ICML*, 2023.
+- Press, O., Zhang, M., Min, S., Schmidt, L., Smith, N. A., and Lewis, M. [Measuring and Narrowing the Compositionality Gap in Language Models](https://arxiv.org/abs/2210.03350). In *EMNLP*, 2023.
+- Saunshi, N., Dikkala, N., Li, Z., Kumar, S., and Reddi, S. J. [Reasoning with Latent Thoughts: On the Power of Looped Transformers](https://arxiv.org/abs/2502.17416). In *ICLR*, 2025.
+- Sheng, Y. and Fu, J. [Circuit Claims Depend on What Is Extracted and How It Is Compared](https://arxiv.org/html/2607.18921v3#S3.SS1). arXiv:2607.18921, 2026.
+- Sorokin, I. and Puget, J.-F. [NVARC Solution to ARC-AGI-2 2025](https://github.com/1ytic/NVARC/blob/main/nvarc_2025.pdf). Technical report, NVIDIA, 2025.
+- Sun, Y., Wang, X., Liu, Z., Miller, J., Efros, A. A., and Hardt, M. [Test-Time Training with Self-Supervision for Generalization under Distribution Shifts](https://arxiv.org/abs/1909.13231). In *ICML*, 2020.
+- Sutton, R. S. [The Bitter Lesson](https://www.cs.utexas.edu/~eunsol/courses/data/bitter_lesson.pdf), 2019.
+- Syed, A., Rager, C., and Conmy, A. [Attribution Patching Outperforms Automated Circuit Discovery](https://arxiv.org/abs/2310.10348). In *BlackboxNLP*, 2024.
+- Takehi, R., Teoh, J., Zhang, A., and Khattab, O. [Sparks of Weight-Space Programming: LLMs can natively read & write neural network weights](https://rikiyat.github.io/blog/weight-space-programming/). Research blog, 2026.
+- Turpin, M., Michael, J., Perez, E., and Bowman, S. R. [Language Models Don’t Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting](https://arxiv.org/abs/2305.04388). In *NeurIPS*, 2023.
+- Ustaomeroglu, M. and Qu, G. [Understanding, Predicting, and Steering LLM Behavior via Representational Effective Theory (RET)](https://arxiv.org/abs/2605.09294). arXiv:2605.09294, 2026.
+- Wang, K., Tang, D., Zhao, W., Schürholt, K., Wang, Z., and You, Y. [Recurrent Diffusion for Large-Scale Parameter Generation](https://arxiv.org/abs/2501.11587). arXiv:2501.11587, 2025a.
+- Wang, X., Hu, Y., Du, W., Cheng, R., Wang, B., and Zou, D. [Towards Understanding Fine-Tuning Mechanisms of LLMs via Circuit Analysis](https://proceedings.mlr.press/v267/wang25ak.html). In *ICML*, 2025b.
+- Wu, M., Zhao, X., Wang, Z., Feng, R., Wang, Z., and Wang, K. [HY-WU (Part I): An Extensible Functional Neural Memory Framework and An Instantiation in Text-Guided Image Editing](https://arxiv.org/abs/2603.07236). arXiv:2603.07236, 2026.
+- Xu, Y., Zhao, S., Song, J., Stewart, R., and Ermon, S. [A Theory of Usable Information Under Computational Constraints](https://arxiv.org/abs/2002.10689). In *ICLR*, 2020.
+- Yang, A., Li, A., Yang, B., Zhang, B., Hui, B., Zheng, B., Yu, B., et al. [Qwen3 Technical Report](https://arxiv.org/abs/2505.09388). arXiv:2505.09388, 2025.
+- Yang, X., Li, Y., Qian, G. G., Skorokhodov, I., Ivanov, V., Vinella, A., Zhang, X., Wang, Y., Tulyakov, S., and Kag, A. [Prompt2Effect: Training-Free Image-to-Video Model Specialization via LoRA Generation](https://arxiv.org/abs/2606.13971). In *ECCV*, 2026.
+- Yousaf, A., Singh, U., Singh, J., Devanathan, A. N., Garcia, G., Shah, M., and Bedi, A. S. [On the Safety Implications of Weight-Space Programming for Multimodal LLMs](https://amrit-singh-bedi.github.io/blog-safety-alignment.html). Research blog, 2026.
+- Yuan, L., Chen, W., Zhang, Y., Cui, G., Wang, H., You, Z., Ding, N., Liu, Z., Sun, M., and Peng, H. [From f(x) and g(x) to f(g(x)): LLMs Learn New Skills in RL by Composing Old Ones](https://arxiv.org/abs/2509.25123). arXiv:2509.25123, 2025.
+- Zhang, C., Neubig, G., and Yue, X. [On the Interplay of Pre-Training, Mid-Training, and RL on Reasoning Language Models](https://arxiv.org/abs/2512.07783). arXiv:2512.07783, 2025.
+- Zhang, M. [5Y View](https://elsewhere.news/en/5ycapital/astra5y-view), n.d. On hypernetwork updates and knowledge internalization ([original WeChat post](https://mp.weixin.qq.com/s/Idwm4ab-leLJc5sWHIijEQ)).
+- Zhao, Z., Koishekenov, Y., Yang, X., Murray, N., and Cancedda, N. [Verifying Chain-of-Thought Reasoning via Its Computational Graph (CRV)](https://proceedings.iclr.cc/paper_files/paper/2026/hash/c7b5a35ea98b62512a869c19ea7b03cb-Abstract-Conference.html). In *ICLR*, 2026. [2025 preprint](https://arxiv.org/abs/2510.09312).
+- Zhou, X., Knyazev, B., Jolicoeur-Martineau, A., and Fu, J. [LoGAH: Predicting 774-Million-Parameter Transformers using Graph HyperNetworks with 1/100 Parameters](https://arxiv.org/abs/2405.16287). arXiv:2405.16287, 2024.
+- Zhou, Y., Wang, Y., Yin, X., Zhou, S., and Zhang, A. [The Geometry of Reasoning: Flowing Logics in Representation Space](https://proceedings.iclr.cc/paper_files/paper/2026/hash/7644353d580a9e027e0069d6480d971b-Abstract-Conference.html). In *ICLR*, 2026.
+- Zhu, R.-J. et al. [Scaling Latent Reasoning via Looped Language Models (Ouro)](https://arxiv.org/abs/2510.25741). arXiv:2510.25741, 2025.

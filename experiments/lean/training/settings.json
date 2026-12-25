@@ -1,0 +1,218 @@
+{
+  "base": {
+    "parameters": 414899712,
+    "layers": 8,
+    "width": 2048,
+    "attention_heads": 128,
+    "feedforward_width": 8192,
+    "activation": "GELU",
+    "vocabulary": 2048,
+    "training": {
+      "precision": "fp16",
+      "global_batch_size": 512,
+      "learning_rate": 0.0003,
+      "warmup_steps": 1000,
+      "schedule": "linear_warmup_then_constant",
+      "adam_betas": [
+        0.9,
+        0.95
+      ],
+      "weight_decay": 0.1,
+      "max_grad_norm": 1,
+      "steps": 38000,
+      "validation_interval": 2000,
+      "n_distractors": 2
+    },
+    "model": {
+      "block_size": 128,
+      "vocab_size": 2048,
+      "n_layer": 8,
+      "n_head": 128,
+      "d_head": 16,
+      "d_model": 2048,
+      "d_mlp": 8192,
+      "d_pos_emb": 32,
+      "dropout": 0.0,
+      "bias": true,
+      "ln_bias": true,
+      "rms_norm": true,
+      "activation_type": "gelu",
+      "residual_activation_type": "identity",
+      "grad_checkpointing": true,
+      "enable_bigram_table": false,
+      "learnable_bigram_table": false,
+      "tied_unembed": false,
+      "sink": true,
+      "flash": true,
+      "activation_keep_fraction": null,
+      "activation_sparse_locations": "attn_in,attn_out,mlp_in,mlp_out,mlp_neuron,attn_v,attn_k,attn_q"
+    }
+  },
+  "hypernet": {
+    "query_encoder": {
+      "blocks": 2,
+      "width": 1024,
+      "attention_heads": 8,
+      "feedforward_width": 4096
+    },
+    "circuit": {
+      "descriptor_width": 397,
+      "preprocessing": "log1p on designated nonnegative coordinates",
+      "encoder_widths": [
+        397,
+        2048,
+        1024
+      ],
+      "activation": "SiLU",
+      "tokens": 1
+    },
+    "generator": {
+      "blocks": 12,
+      "width": 1024,
+      "head_dim": 128,
+      "slots_per_layer": 34
+    },
+    "lora": {
+      "rank": 4,
+      "alpha": 8,
+      "initial_B": "zeros",
+      "targets_per_layer": [
+        "attn.c_attn",
+        "attn.c_proj",
+        "mlp.c_fc",
+        "mlp.c_proj"
+      ]
+    },
+    "optimizer": "AdamW",
+    "precision": "bf16",
+    "adam_betas": [
+      0.9,
+      0.98
+    ],
+    "weight_decay": 0,
+    "max_grad_norm": 0.5,
+    "base_preservation_coefficient": 0.5,
+    "effective_delta_l2": 0.0001
+  },
+  "adaptation": {
+    "context_tokens": 128,
+    "global_batch_size": 512,
+    "micro_batch_size": 256,
+    "scheduler_steps": 38000,
+    "scheduler": "linear_warmup_then_cosine",
+    "warmup_fraction": 0.03,
+    "atomic_families": [
+      "S_and",
+      "S_or_l",
+      "S_or_r",
+      "S_id"
+    ],
+    "composition_families": [
+      "T_and_or",
+      "T_or_and",
+      "T_and_or_and",
+      "T_nested_and",
+      "T_nested_or"
+    ],
+    "seed": 42
+  },
+  "atomic_training": {
+    "examples": 1200000,
+    "validation_per_atomic_family": 50,
+    "cosine_min_lr_ratio": 0.1,
+    "gate_warmup_fraction": 0.2,
+    "Query-only": {
+      "generator_lr": 0.00015,
+      "query_lr_multiplier": 0.5,
+      "gate_max": 0.5,
+      "validation_steps": [
+        7629,
+        11443,
+        15258,
+        22887,
+        30516,
+        38000
+      ]
+    },
+    "Raw-weight": {
+      "generator_lr": 7.5e-05,
+      "query_lr_multiplier": 0.5,
+      "raw_encoder_lr": 0.0004,
+      "raw_output_lr": 0.001,
+      "raw_warmup_steps": 20,
+      "raw_fusion_mode": "query_cross",
+      "gate_max": 0.375,
+      "validation_steps": [
+        7629,
+        11443,
+        15258,
+        22887,
+        30516,
+        38000
+      ]
+    },
+    "Hidden": {
+      "projection": "397 signed PCA coordinates fitted on training data",
+      "generator_lr": 5e-05,
+      "query_lr_multiplier": 0.5,
+      "side_mlp_lr_multiplier": 2,
+      "gate_max": 0.5
+    },
+    "C-HyperNet": {
+      "generator_lr": 5e-05,
+      "query_lr_multiplier": 0.5,
+      "side_mlp_lr_multiplier": 2,
+      "gate_max": 0.5
+    },
+    "validation_steps": [
+      7629,
+      15258,
+      38000
+    ]
+  },
+  "composition_training": {
+    "fold_settings": "folds.csv",
+    "composition_examples_per_fold": 1200000,
+    "validation_per_seen_family": 500,
+    "atomic_examples_per_batch": 128,
+    "composition_examples_per_batch": 384,
+    "fresh_optimizer": true,
+    "fixed_gate": true,
+    "hypernet_cosine_min_lr_ratio": 0.01,
+    "distillation": {
+      "targets": "atomic response tokens",
+      "temperature": 2
+    },
+    "direct_sft": {
+      "optimizer": "AdamW",
+      "precision": "fp16",
+      "adam_betas": [
+        0.9,
+        0.95
+      ],
+      "weight_decay": 0.01,
+      "max_grad_norm": 1,
+      "cosine_min_lr_ratio": 0.1
+    },
+    "batch_shuffle_control": {
+      "permutation_seed": 741000042,
+      "student": "shuffle across the whole batch including atomic replay",
+      "teacher": "matched"
+    }
+  },
+  "evaluation": {
+    "seeds": [
+      42,
+      193,
+      21,
+      83,
+      29
+    ],
+    "suites_per_seed": 2,
+    "examples_per_family_per_suite": 500,
+    "decoding": "greedy",
+    "max_new_tokens": 50,
+    "metric": "strict_first_tactic_exact_match",
+    "aggregation": "mean and sample SD over evaluation seeds"
+  }
+}

@@ -1,0 +1,1373 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Circuit-based Reasoning Verification (CRV) uses a model’s internal computation to assess whether a reasoning step is correct. Can the same information help generate weight updates that improve the model’s answer? We introduce Circuit-HyperNet (C-HyperNet). A frozen base model first attempts a problem. We extract a local attribution graph, or circuit, from this computation. A hypernetwork uses the query and a summary of the circuit to generate a temporary low-rank weight update for a second attempt. It learns from reference answers without annotations of what went wrong. On four atomic Lean proof tasks, C-HyperNet achieves 71.14% first-tactic accuracy, compared with 68.78% for a query-only hypernetwork and 44.50% for the frozen base model. On new combinations, the hypernetworks trained on atomic tasks alone score 6.50% (C-HyperNet) and 2.60% (query-only). When we train on four composition families and hold out the fifth in turn, these scores rise to 13.39% and 7.28%, respectively. Probes and feature ablations suggest that circuits provide clues about familiar operations that the hypernetwork may use to help the base model combine them. On ARC-AGI-1, test-time fine-tuning achieves 47.625% exact@2 with C-HyperNet initialization and 42.625% with standard initialization. Across four tasks, mean selectivity was higher for base-model features selected with HyperNet than for those selected directly.">
+  <meta property="og:title" content="Circuit-HyperNet: Learning to Generate Weight Updates from Model Circuits">
+  <meta property="og:description" content="Circuit-based Reasoning Verification (CRV) uses a model’s internal computation to assess whether a reasoning step is correct. Can the same information help generate weight updates that improve the model’s answer? We introduce Circuit-HyperNet (C-HyperNet). A frozen base model first attempts a problem. We extract a local attribution graph, or circuit, from this computation. A hypernetwork uses the query and a summary of the circuit to generate a temporary low-rank weight update for a second attempt. It learns from reference answers without annotations of what went wrong. On four atomic Lean proof tasks, C-HyperNet achieves 71.14% first-tactic accuracy, compared with 68.78% for a query-only hypernetwork and 44.50% for the frozen base model. On new combinations, the hypernetworks trained on atomic tasks alone score 6.50% (C-HyperNet) and 2.60% (query-only). When we train on four composition families and hold out the fifth in turn, these scores rise to 13.39% and 7.28%, respectively. Probes and feature ablations suggest that circuits provide clues about familiar operations that the hypernetwork may use to help the base model combine them. On ARC-AGI-1, test-time fine-tuning achieves 47.625% exact@2 with C-HyperNet initialization and 42.625% with standard initialization. Across four tasks, mean selectivity was higher for base-model features selected with HyperNet than for those selected directly.">
+  <meta property="og:type" content="article">
+  <title>Circuit-HyperNet: Learning to Generate Weight Updates from Model Circuits</title>
+  <link rel="canonical" href="https://hitzjq.github.io/Circuit-HyperNet-Blog/">
+  <meta name="citation_publication_date" content="2026/12/21">
+  <meta property="article:modified_time" content="2026-12-24">
+  <meta name="citation_pdf_url" content="https://hitzjq.github.io/Circuit-HyperNet-Blog/Circuit-HyperNet.pdf">
+  <meta name="citation_doi" content="10.5281/zenodo.24566714">
+  <meta name="citation_title" content="Circuit-HyperNet: Learning to Generate Weight Updates from Model Circuits">
+  <meta name="citation_author" content="Junqi Zhang">
+  <meta name="citation_author_institution" content="Peking University">
+  <meta name="citation_author_email" content="zjq91573@gmail.com">
+  <meta name="citation_author" content="Jie Fu">
+  <meta name="citation_author_institution" content="IQuest Research">
+  <meta name="citation_author_email" content="jie.fu@iquestlab.com">
+  <meta name="author" content="Junqi Zhang, Jie Fu">
+  <link rel="alternate" type="application/pdf" href="Circuit-HyperNet.pdf" title="Download the report">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=25">
+  <script src="main.js?v=4" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#abstract">Skip to article</a>
+    <header class="site-header">
+    <a class="wordmark" href="#top"><svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true"><path d="M7 8 16 5 25 13 16 25 7 20 7 8 16 15 25 13M16 5v20M7 20l18-7" fill="none" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor"><circle cx="7" cy="8" r="3"/><circle cx="16" cy="5" r="3"/><circle cx="25" cy="13" r="3"/><circle cx="16" cy="25" r="3"/><circle cx="7" cy="20" r="3"/></g><circle cx="16" cy="15" r="3" fill="#cb9d86"/></svg><span>Circuit-HyperNet</span></a>
+    <a class="header-link" href="#abstract">Read the article <span aria-hidden="true">↗</span></a>
+  </header>
+  <main id="top">
+    <div class="hero">
+      <h1>Circuit-HyperNet: Learning to Generate Weight Updates from Model Circuits</h1>
+      <div class="hero-authors" role="group" aria-label="Authors and affiliations">
+        <p class="author-names">
+          <span><a href="mailto:zjq91573@gmail.com">Junqi Zhang</a><sup>1</sup></span>
+          <span><a href="mailto:jie.fu@iquestlab.com">Jie Fu</a><sup>2</sup><sup>†</sup></span>
+        </p>
+        <p class="author-affiliations"><span><sup>1</sup> Peking University</span> <span><sup>2</sup> IQuest Research.</span></p>
+        <p class="author-note">Correspondence to: <sup>†</sup>Jie Fu &lt;<a href="mailto:jie.fu@iquestlab.com">jie.fu@iquestlab.com</a>&gt;.</p>
+        <p class="preprint-date"><em>Preprint. December 21, 2026.</em></p>
+      </div>
+      <div class="hero-meta"><a class="repo-link" href="https://github.com/Veri-Safe/circuit-hypernet" target="_blank" rel="noopener noreferrer" aria-label="View Circuit-HyperNet code on GitHub"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z"/></svg>Code</a><a class="repo-link" href="Circuit-HyperNet.pdf" download>Download PDF</a><a class="repo-link" href="https://doi.org/10.5281/zenodo.24566714" aria-label="Report DOI 10.5281/zenodo.24566714">DOI</a></div>
+    </div>
+    <div class="reading-layout">
+      <aside class="contents" aria-label="On this page"><p class="contents-label">IN THIS ARTICLE</p><a href="#abstract"><span class="nav-number">—</span><span>Abstract</span></a>
+<a href="#motivation"><span class="nav-number">01</span><span>Introduction</span></a>
+<a href="#method"><span class="nav-number">02</span><span>Method</span></a>
+<a href="#experiments"><span class="nav-number">03</span><span>Main experiments</span></a>
+<a href="#analysis-1"><span class="nav-number">04</span><span>Compositional analysis</span></a>
+<a href="#analysis-2"><span class="nav-number">05</span><span>Functional nodes</span></a>
+<a href="#related-work"><span class="nav-number">06</span><span>Related work</span></a>
+<a href="#discussion"><span class="nav-number">07</span><span>Discussion</span></a>
+<a href="#references"><span class="nav-number">—</span><span>References</span></a>
+<a href="#appendix"><span class="nav-number">—</span><span>Appendices</span></a><a class="download-link" href="article_en.md" download>Full article as Markdown <span aria-hidden="true">↓</span></a></aside>
+      <details class="mobile-contents"><summary>Contents</summary><nav aria-label="Article sections"><a href="#abstract"><span class="nav-number">—</span><span>Abstract</span></a>
+<a href="#motivation"><span class="nav-number">01</span><span>Introduction</span></a>
+<a href="#method"><span class="nav-number">02</span><span>Method</span></a>
+<a href="#experiments"><span class="nav-number">03</span><span>Main experiments</span></a>
+<a href="#analysis-1"><span class="nav-number">04</span><span>Compositional analysis</span></a>
+<a href="#analysis-2"><span class="nav-number">05</span><span>Functional nodes</span></a>
+<a href="#related-work"><span class="nav-number">06</span><span>Related work</span></a>
+<a href="#discussion"><span class="nav-number">07</span><span>Discussion</span></a>
+<a href="#references"><span class="nav-number">—</span><span>References</span></a>
+<a href="#appendix"><span class="nav-number">—</span><span>Appendices</span></a></nav></details>
+      <article class="article" aria-label="Circuit-HyperNet research article"><section id="abstract" class="article-section filled-section" aria-label="Abstract"><div class="section-heading"><h2>Abstract</h2></div><p>Circuit-based Reasoning Verification (CRV) uses a model’s internal computation to assess whether a reasoning step is correct. Can the same information help generate weight updates that improve the model’s answer? We introduce Circuit-HyperNet (C-HyperNet). A frozen base model first attempts a problem. We extract a local attribution graph, or circuit, from this computation. A hypernetwork uses the query and a summary of the circuit to generate a temporary low-rank weight update for a second attempt. It learns from reference answers without annotations of what went wrong. On four atomic Lean proof tasks, C-HyperNet achieves 71.14% first-tactic accuracy, compared with 68.78% for a query-only hypernetwork and 44.50% for the frozen base model. On new combinations, the hypernetworks trained on atomic tasks alone score 6.50% (C-HyperNet) and 2.60% (query-only). When we train on four composition families and hold out the fifth in turn, these scores rise to 13.39% and 7.28%, respectively. Probes and feature ablations suggest that circuits provide clues about familiar operations that the hypernetwork may use to help the base model combine them. On ARC-AGI-1, test-time fine-tuning achieves 47.625% exact@2 with C-HyperNet initialization and 42.625% with standard initialization. Across four tasks, mean selectivity was higher for base-model features selected with HyperNet than for those selected directly.</p></section>
+<section id="motivation" class="article-section filled-section" aria-label="Introduction"><div class="section-heading"><h2><span class="section-number">1.</span> Introduction</h2></div><p>A hypernetwork (HyperNet) learns to generate the parameters of another neural network (<a target="_blank" rel="noopener noreferrer" href="https://openreview.net/forum?id=rkpACe1lx">Ha et al., 2017</a>). What information should guide it when adapting a model to a new problem? Text-to-LoRA generates an adapter from a natural-language description of a task (<a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v267/charakorn25a.html">Charakorn et al., 2025</a>). For a single question, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2610.01934v1#S3.SS1">Khan et al. (2026)</a> generate a weight update from the hidden states that a frozen language model produces while encoding the question.</p>
+<p>Once the model attempts an answer, we have another source of information. We can examine which features were active as the model generated each token and estimate how they contributed to its predictions. Can the computation behind a first attempt help a hypernetwork generate a weight update that improves the second?</p>
+<p>A local attribution graph, which we call a <em>circuit</em>, estimates how internal features contribute to one another and to a particular output (<a target="_blank" rel="noopener noreferrer" href="https://transformer-circuits.pub/2025/attribution-graphs/methods.html">Ameisen et al., 2025</a>). In Circuit-based Reasoning Verification (CRV), <a target="_blank" rel="noopener noreferrer" href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/c7b5a35ea98b62512a869c19ea7b03cb-Abstract-Conference.html">Zhao et al. (2026)</a> trained a classifier on attribution graph features to predict whether each reasoning step was correct. In two arithmetic examples, they also corrected errors by intervening on individual transcoder features. We ask whether a hypernetwork can learn to generate corrections across problems.</p>
+<figure class="story-figure" id="figure-story">
+  <div class="figure-toolbar"><span>Figure 1</span><button class="figure-open" type="button" aria-haspopup="dialog">Expand figure <span aria-hidden="true">↗</span></button></div>
+  <a class="figure-fallback" href="assets/circuit_story_en.svg" target="_blank" rel="noopener" aria-label="Open the figure at full size"><img src="assets/circuit_story_en.svg" width="1200" height="920" alt="From diagnosis to learned updates" decoding="async"></a>
+  <figcaption><p><em>Figure 1. Three settings for model correction. An agent can target a recurring failure (top). Other errors lack a clear pattern (middle). C-HyperNet learns from correct answers to generate a temporary weight update from a query and its circuit (bottom).</em></p></figcaption>
+</figure><p>One way to correct an error is to trace its cause. In a study of Weight-Space Programming (WSP), an agent investigated why Qwen3.5-0.8B repeatedly generated the same reasoning steps and tested weight edits to reduce the repetition (<a target="_blank" rel="noopener noreferrer" href="https://rikiyat.github.io/blog/weight-space-programming/">Takehi et al., 2026</a>). An agent can also discover a recurring failure itself. In a multimodal safety study, the agent generated diagnostic examples, identified patterns of unsafe behavior, and tested edits (<a target="_blank" rel="noopener noreferrer" href="https://amrit-singh-bedi.github.io/blog-safety-alignment.html">Yousaf et al., 2026</a>).</p>
+<p>For many ordinary mistakes, we can tell that the answer is wrong without seeing a clear pattern across failures. A reference answer still provides a training signal. We use it to teach a hypernetwork how to turn the model’s first computation into a weight update, without asking for a diagnosis of each error (Figure 1). Learning an update rule across problems follows the emphasis on learning from experience in <em>The Bitter Lesson</em> (<a target="_blank" rel="noopener noreferrer" href="https://www.cs.utexas.edu/~eunsol/courses/data/bitter_lesson.pdf">Sutton, 2019</a>).</p>
+<p>We call our approach <strong>Circuit-HyperNet (C-HyperNet)</strong>. Following CRV and <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2602.07080v1#S3.SS2">CodeCircuit</a> (He et al., 2026), we summarize the circuit from the base model’s first attempt as a fixed-length vector. HyperNet reads this vector and the original query and generates a temporary low-rank weight update (<a target="_blank" rel="noopener noreferrer" href="https://openreview.net/forum?id=nZeVKeeFYf9">LoRA</a>, Hu et al., 2022). The base model then attempts the same problem again. During training, we backpropagate the loss on the reference answer through the generated update to train HyperNet. At inference time, the model needs no feedback on whether its first answer was correct.</p>
+<p>Why might the circuit help? For a linear layer with input <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>, a weight update <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>W</mi></mrow><annotation encoding="application/x-tex">\Delta W</annotation></semantics></math> changes the output by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>W</mi><mi>h</mi></mrow><annotation encoding="application/x-tex">\Delta W h</annotation></semantics></math>. The same update can therefore have very different effects on different problems. A summary of the features active on the first attempt may help HyperNet predict which updates will be effective on this problem.</p>
+<p>We study three questions.</p>
+<p><strong>RQ1. Do circuits help on new problems within familiar tasks?</strong> Two Lean proofs may involve different propositions yet require the same logical operation. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/7644353d580a9e027e0069d6480d971b-Abstract-Conference.html">Zhou et al. (2026)</a> find that tasks with similar logical structures share patterns in how their internal representations evolve. If circuits capture such patterns, HyperNet may associate them with updates that work across problems.</p>
+<p>Across four atomic Lean tasks, C-HyperNet achieves 71.14% first-tactic accuracy, compared with 68.78% for a query-only hypernetwork. The Hidden baseline projects first-pass hidden states to the same dimension as the circuit vector and achieves 51.86%. How we represent the first attempt appears to matter.</p>
+<p><strong>RQ2. Can circuits help HyperNet combine familiar skills in new ways?</strong> A problem can be unfamiliar as a whole while eliciting familiar patterns of computation. For example, given <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>P</mi><annotation encoding="application/x-tex">P</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Q</mi><annotation encoding="application/x-tex">Q</annotation></semantics></math>, a proof of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>P</mi><mo>∧</mo><mi>Q</mi><mo stretchy="false" form="postfix">)</mo><mo>∨</mo><mi>R</mi></mrow><annotation encoding="application/x-tex">(P\land Q)\lor R</annotation></semantics></math> can first construct <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo>∧</mo><mi>Q</mi></mrow><annotation encoding="application/x-tex">P\land Q</annotation></semantics></math> and then introduce the disjunction. Even a failed attempt may retain traces of both operations. These traces could link the new problem to atomic tasks the hypernetwork has already seen. They could also link different combinations that share an operation.</p>
+<p>With both hypernetworks trained on atomic tasks alone, C-HyperNet scores 6.50% on compositional problems and Query-only scores 2.60%. When we train on four composition families and test on the fifth, the corresponding five-fold means are 13.39% and 7.28%. We use probes and feature ablations to examine how HyperNet might help the base model combine these skills.</p>
+<p><strong>RQ3. Can a hypernetwork trained to modify a model also help us understand it?</strong> We remove candidate features from the circuit and measure how task-specific features in C-HyperNet respond. We use these responses to help select nodes for ablation in the original base model. Across four atomic tasks, the estimated mean ratio of target accuracy loss to changes on the other tasks rises from 3.62 for direct selection to 5.04 with C-HyperNet’s help.</p></section>
+<section id="method" class="article-section filled-section" aria-label="Method"><div class="section-heading"><h2><span class="section-number">2.</span> Method</h2></div><figure class="story-figure" id="figure-method">
+  <div class="figure-toolbar"><span>Figure 2</span><button class="figure-open" type="button" aria-haspopup="dialog">Expand figure <span aria-hidden="true">↗</span></button></div>
+  <a class="figure-fallback" href="assets/method_overview.png" target="_blank" rel="noopener" aria-label="Open the figure at full size"><img src="assets/method_overview.png" width="1536" height="1024" alt="Two passes through the same base model" decoding="async"></a>
+  <figcaption><p><em>Figure 2. Two passes through the same base model. HyperNet reads the query and a summary of the first pass to generate a temporary LoRA adapter for the second. The dimensions shown are for Lean.</em></p></figcaption>
+</figure><p>For each query <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>, C-HyperNet runs the same base model <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>f</mi><mi>θ</mi></msub><annotation encoding="application/x-tex">f_\theta</annotation></semantics></math> twice (Figure 2). We trace the computation behind the first response and summarize its local attribution graph <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><mi>x</mi></msub><annotation encoding="application/x-tex">C_x</annotation></semantics></math> as a circuit vector. A hypernetwork <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>H</mi><mi>ϕ</mi></msub><annotation encoding="application/x-tex">H_\phi</annotation></semantics></math> takes the query and the preprocessed vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>c</mi><mo accent="true">̃</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\tilde c(x)</annotation></semantics></math> as inputs and generates low-rank factors for a temporary weight update (<a target="_blank" rel="noopener noreferrer" href="https://openreview.net/forum?id=nZeVKeeFYf9">LoRA</a>, Hu et al., 2022). In direct inference,</p>
+<div class="equation" id="eq-1"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mover><mi>y</mi><mo accent="true">̂</mo></mover><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></msup><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">Generate</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>f</mi><mi>θ</mi></msub><mo>,</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">
+\hat y^{(1)}(x) = \operatorname{Generate}(f_\theta,x),
+</annotation></semantics></math><span class="eq-number">(1)</span></div>
+<div class="equation" id="eq-2"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">LoRA</mi><mo>&#8289;</mo></mrow><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>H</mi><mi>ϕ</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><mover><mi>c</mi><mo accent="true">̃</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo></mrow><annotation encoding="application/x-tex">
+\Delta(x) = \operatorname{LoRA}\!\left(H_\phi(x,\tilde c(x))\right),
+</annotation></semantics></math><span class="eq-number">(2)</span></div>
+<div class="equation" id="eq-3"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mover><mi>y</mi><mo accent="true">̂</mo></mover><mrow><mo stretchy="false" form="prefix">(</mo><mn>2</mn><mo stretchy="false" form="postfix">)</mo></mrow></msup><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">Generate</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>f</mi><mrow><mi>θ</mi><mo>;</mo><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow></msub><mo>,</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\hat y^{(2)}(x) = \operatorname{Generate}(f_{\theta;\Delta(x)},x).
+</annotation></semantics></math><span class="eq-number">(3)</span></div>
+<p>Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mo stretchy="false" form="prefix">{</mo><mi mathvariant="normal">Δ</mi><msub><mi>W</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>:</mo><mi>m</mi><mo>∈</mo><mi>ℐ</mi><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\Delta(x)=\{\Delta W_m(x):m\in\mathcal I\}</annotation></semantics></math> updates the selected linear layers <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ℐ</mi><annotation encoding="application/x-tex">\mathcal I</annotation></semantics></math> for this query only. The second pass uses the original prompt. The first answer influences it only through the circuit vector. Neither pass requires a reference answer or a verdict on the first attempt.</p>
+<h3 id="section-2-1">2.1. From the first answer to a circuit vector</h3>
+<p>We construct a local attribution graph to estimate which features contributed to the first answer (<a target="_blank" rel="noopener noreferrer" href="https://transformer-circuits.pub/2025/attribution-graphs/methods.html">Ameisen et al., 2025</a>). For Lean, the attribution target is the log probability of the tokens the model generated,</p>
+<div class="equation" id="eq-4"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>s</mi><mi>θ</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><msup><mover><mi>y</mi><mo accent="true">̂</mo></mover><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></msup><mo stretchy="false" form="postfix">)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mrow><mo stretchy="false" form="prefix">|</mo><msup><mover><mi>y</mi><mo accent="true">̂</mo></mover><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></msup><mo stretchy="false" form="prefix">|</mo></mrow></munderover><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><msub><mi>p</mi><mi>θ</mi></msub><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msubsup><mover><mi>y</mi><mo accent="true">̂</mo></mover><mi>t</mi><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo>∣</mo><mi>x</mi><mo>,</mo><msubsup><mover><mi>y</mi><mo accent="true">̂</mo></mover><mrow><mo>&lt;</mo><mi>t</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">
+s_\theta(x,\hat y^{(1)}) =\sum_{t=1}^{|\hat y^{(1)}|} \log p_\theta\!\left(\hat y^{(1)}_t\mid x,\hat y^{(1)}_{&lt;t}\right).
+</annotation></semantics></math><span class="eq-number">(4)</span></div>
+<p>A frozen sparse <a target="_blank" rel="noopener noreferrer" href="https://proceedings.neurips.cc/paper_files/paper/2024/hash/2b8f4db0464cc5b6e9d5e6bea4b9f308-Abstract-Conference.html">transcoder</a> (Dunefsky et al., 2024) decomposes feed-forward activations into feature contributions and a reconstruction residual. The graph links features at specific layers and token positions to downstream features and the response score. We estimate signed contributions along edges and propagate influence backward from the response score to identify which paths to retain (Appendix B).</p>
+<p>Following <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2510.09312v2#S3.SS2.SSS3">CRV</a> (<a target="_blank" rel="noopener noreferrer" href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/c7b5a35ea98b62512a869c19ea7b03cb-Abstract-Conference.html">Zhao et al., 2026</a>) and <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2602.07080v1#S3.SS2">CodeCircuit</a> (He et al., 2026), we summarize graphs of different sizes as fixed-length vectors. In Lean, we record feature activity by layer, attribution flow, connectivity and token positions.</p>
+<div class="equation" id="eq-5"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi mathvariant="normal">Φ</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>C</mi><mi>x</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="2.0em"></mspace><mover><mi>c</mi><mo accent="true">̃</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+c(x)=\Phi(C_x), \qquad \tilde c(x)=T(c(x)).
+</annotation></semantics></math><span class="eq-number">(5)</span></div>
+<p>In Lean, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math> applies <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>+</mo><mi>v</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log(1+v)</annotation></semantics></math> to selected nonnegative coordinates. We cache these vectors because the base model and extractor stay fixed during HyperNet training. Appendix B lists the statistics for each benchmark.</p>
+<h3 id="section-2-2">2.2. A parameter generator conditioned on query and circuit</h3>
+<p>In the Lean implementation, a Transformer <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>E</mi><mi>q</mi></msub><annotation encoding="application/x-tex">E_q</annotation></semantics></math> encodes the query as a sequence of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>n</mi><mi>x</mi></msub><annotation encoding="application/x-tex">n_x</annotation></semantics></math> token representations, and an MLP <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>E</mi><mi>c</mi></msub><annotation encoding="application/x-tex">E_c</annotation></semantics></math> maps the circuit vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>c</mi><mo accent="true">̃</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\tilde c(x)</annotation></semantics></math> to a single circuit token of the same dimensionality.</p>
+<p>Appending the circuit token gives the parameter generator <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>P</mi><annotation encoding="application/x-tex">P</annotation></semantics></math> a conditioning sequence of length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>n</mi><mi>x</mi></msub><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">n_x+1</annotation></semantics></math>.</p>
+<div class="equation" id="eq-6"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">[</mo><msub><mi>E</mi><mi>q</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><msub><mo stretchy="false" form="postfix">)</mo><mn>1</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>E</mi><mi>q</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><msub><mo stretchy="false" form="postfix">)</mo><msub><mi>n</mi><mi>x</mi></msub></msub><mo>,</mo><msub><mi>E</mi><mi>c</mi></msub><mo stretchy="false" form="prefix">(</mo><mover><mi>c</mi><mo accent="true">̃</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">]</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+M(x)=\big[E_q(x)_1,\ldots,E_q(x)_{n_x},E_c(\tilde c(x))\big].
+</annotation></semantics></math><span class="eq-number">(6)</span></div>
+<p>The two encoders use distinct learned type embeddings to distinguish query tokens from the circuit token.</p>
+<h4>From circuit token to weight update</h4>
+<p>The parameter generator uses an architecture in the style of <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2603.07236">HY-WU</a> (Wu et al., 2026). It maintains an array of learned parameter tokens indexed by target layer and slot. Each slot supplies part of a LoRA factor.</p>
+<p>Within each generator block, parameter tokens first attend to their counterparts across different layers of the base model, and then to other parameter tokens within the same layer. In cross-attention, each parameter token supplies a query, while the encoded problem and circuit in <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">M(x)</annotation></semantics></math> supply the keys and values (Figure B.1). Different parameter tokens can thus assign different weights to the same circuit token. A feed-forward network then updates each token independently.</p>
+<p>After the final generator block, output heads project the parameter tokens into segments of LoRA factors, which are assembled into matrices <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">A_m(x)</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">B_m(x)</annotation></semantics></math> for each target linear layer <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>∈</mo><mi>ℐ</mi></mrow><annotation encoding="application/x-tex">m\in\mathcal I</annotation></semantics></math>,</p>
+<div class="equation" id="eq-7"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">{</mo><msub><mi>A</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><msub><mi>B</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><msub><mo stretchy="false" form="postfix">}</mo><mrow><mi>m</mi><mo>∈</mo><mi>ℐ</mi></mrow></msub><mo>=</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>M</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>H</mi><mi>ϕ</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><mover><mi>c</mi><mo accent="true">̃</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\{A_m(x),B_m(x)\}_{m\in\mathcal I}=P(M(x))=H_\phi(x,\tilde c(x)).
+</annotation></semantics></math><span class="eq-number">(7)</span></div>
+<p>For each target linear layer <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math>, the generated LoRA factors determine a problem-specific update to the frozen weight matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>m</mi></msub><annotation encoding="application/x-tex">W_m</annotation></semantics></math>. The effective weight used in the second pass is</p>
+<div class="equation" id="eq-8"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>W</mi><mi>m</mi></msub><mo>+</mo><mi mathvariant="normal">Δ</mi><msub><mi>W</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+W_m(x)=W_m+\Delta W_m(x).
+</annotation></semantics></math><span class="eq-number">(8)</span></div>
+<p>In the Lean implementation, the update is computed as</p>
+<div class="equation" id="eq-9"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><msub><mi>W</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>g</mi><mspace width="0.167em"></mspace><mfrac><mi>α</mi><mi>r</mi></mfrac><msub><mi>B</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><msub><mi>A</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\Delta W_m(x)=g\,\frac{\alpha}{r}B_m(x)A_m(x).
+</annotation></semantics></math><span class="eq-number">(9)</span></div>
+<p>Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math> is the LoRA rank, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mi>/</mi><mi>r</mi></mrow><annotation encoding="application/x-tex">\alpha/r</annotation></semantics></math> is its scaling factor, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math> is a shared scalar controlling the update strength. Only the factors <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">A_m(x)</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">B_m(x)</annotation></semantics></math> are generated by HyperNet for each query. The product <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>m</mi></msub><msub><mi>A</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">B_mA_m</annotation></semantics></math> has the same shape as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>m</mi></msub><annotation encoding="application/x-tex">W_m</annotation></semantics></math>.</p>
+<p>During direct inference, HyperNet generates the adapter once per query. The adapter remains fixed throughout the second pass in Equation (3) and is generated anew for the next problem. This allows the base model to adapt its weights to each problem without requiring gradient-based optimization at inference time.</p>
+<p>In ARC test-time fine-tuning, we initialize a trainable LoRA adapter with the generated factors and subsequently fine-tune it on the task demonstrations.</p>
+<figure class="story-figure" id="figure-training">
+  <div class="figure-toolbar"><span>Figure 3</span><button class="figure-open" type="button" aria-haspopup="dialog">Expand figure <span aria-hidden="true">↗</span></button></div>
+  <a class="figure-fallback" href="assets/training_protocol.png" target="_blank" rel="noopener" aria-label="Open the figure at full size"><img src="assets/training_protocol.png" width="3389" height="1240" alt="Training on Lean" decoding="async"></a>
+  <figcaption><p><em>Figure 3. Base-model preparation and two-stage HyperNet training on Lean. After preparation, the base model stays frozen at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>θ</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi></mrow></msub><annotation encoding="application/x-tex">\theta_{\mathrm{at}}</annotation></semantics></math>. We evaluate the Stage 1 HyperNet <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>H</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi></mrow></msub><annotation encoding="application/x-tex">H_{\mathrm{at}}</annotation></semantics></math> on all five composition families before further training. Each of the five Stage 2 folds starts independently from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>H</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi></mrow></msub><annotation encoding="application/x-tex">H_{\mathrm{at}}</annotation></semantics></math>, trains on four families with atomic replay, and holds out the fifth for evaluation.</em></p></figcaption>
+</figure><h3 id="section-2-3">2.3. End-to-end training</h3>
+<p>For each training example, HyperNet predicts an adapter from the query and its cached circuit vector. With the adapter applied, we compute the next-token loss on the concatenated query and reference answer using teacher forcing. The reference answer provides supervision and is never an input to HyperNet. Gradients flow through the frozen base model and the generated LoRA factors to update only <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>, including the encoders, generator blocks and output heads.</p>
+<h4>Training and atomic retention</h4>
+<p>We train HyperNet in two stages on Lean (Figure 3). Following <a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v267/charakorn25a.html">Text-to-LoRA</a> (Charakorn et al., 2025), we learn from the adapted model’s predictions. Both stages share a core objective,</p>
+<div class="equation" id="eq-10"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi></mrow></msub><mo>=</mo><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">E</mi></mrow></msub><mo>+</mo><msub><mi>λ</mi><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">s</mi></mrow></msub><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">s</mi></mrow></msub><mo>+</mo><msub><mi>λ</mi><mi mathvariant="normal">Δ</mi></msub><msub><mi>ℒ</mi><mi mathvariant="normal">Δ</mi></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\mathcal L_{\mathrm{core}}=\mathcal L_{\mathrm{CE}} +\lambda_{\mathrm{pres}}\mathcal L_{\mathrm{pres}} +\lambda_\Delta\mathcal L_\Delta.
+</annotation></semantics></math><span class="eq-number">(10)</span></div>
+<p>The preservation term penalizes increases in mean token loss relative to the unadapted model on each example. The update penalty controls the mean squared entries of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><msub><mi>W</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Delta W_m(x)</annotation></semantics></math>.</p>
+<p><strong>Stage 1.</strong> We minimize <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi></mrow></msub><annotation encoding="application/x-tex">\mathcal L_{\mathrm{core}}</annotation></semantics></math> on the four atomic tasks. The resulting checkpoint <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>H</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi></mrow></msub><annotation encoding="application/x-tex">H_{\mathrm{at}}</annotation></semantics></math> provides the starting point for each composition fold.</p>
+<p><strong>Stage 2.</strong> We mix atomic examples into each composition batch and use knowledge distillation to preserve earlier skills (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1606.09282">Li &amp; Hoiem, 2016</a>). The teacher pairs a frozen copy of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>H</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi></mrow></msub><annotation encoding="application/x-tex">H_{\mathrm{at}}</annotation></semantics></math> with the same base model.</p>
+<div class="equation" id="eq-11"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">s</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">n</mi></mrow></msub><mo>=</mo><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi></mrow></msub><mo>+</mo><msub><mi>λ</mi><mrow><mi mathvariant="normal">K</mi><mi mathvariant="normal">D</mi></mrow></msub><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">K</mi><mi mathvariant="normal">D</mi></mrow></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\mathcal L_{\mathrm{composition}}=\mathcal L_{\mathrm{core}} +\lambda_{\mathrm{KD}}\mathcal L_{\mathrm{KD}}.
+</annotation></semantics></math><span class="eq-number">(11)</span></div>
+<p>The core objective covers the full batch. Distillation matches teacher and student distributions only on the response tokens of replayed atomic examples (Appendix C).</p></section>
+<section id="experiments" class="article-section filled-section" aria-label="Main Experiments"><div class="section-heading"><h2><span class="section-number">3.</span> Main Experiments</h2></div><p>On Lean logic proofs, we examine whether circuit information improves first-tactic accuracy on new instances of familiar atomic tasks (RQ1) and on novel combinations of familiar operations (RQ2). For RQ2, we first evaluate zero-shot transfer to all five composition families after training on atomic tasks alone. We then examine whether training on four composition families helps the model generalize to the fifth. We also extend our evaluation to ARC-AGI-1 grid reasoning, testing the generated LoRA adapters both directly and as an initialization for test-time fine-tuning (TTFT).</p>
+<figure class="story-figure" id="figure-lean-tasks">
+  <div class="figure-toolbar"><span>Figure 4</span><button class="figure-open" type="button" aria-haspopup="dialog">Expand figure <span aria-hidden="true">↗</span></button></div>
+  <a class="figure-fallback" href="assets/lean_tasks.png" target="_blank" rel="noopener" aria-label="Open the figure at full size"><img src="assets/lean_tasks.png" width="1536" height="1024" alt="Lean task families" decoding="async"></a>
+  <figcaption><p><em>Figure 4. The four atomic operations and five compositional task families in Lean, together with an And-Or proof that combines atomic operations within a single tactic.</em></p></figcaption>
+</figure><h3 id="section-3-1">3.1. Experimental Setup for Lean</h3>
+<p>We use the <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2607.18921v3#S3.SS1">logic task generator of Sheng and Fu (2026)</a> to construct problems in Lean 4 (<a target="_blank" rel="noopener noreferrer" href="https://doi.org/10.1007/978-3-030-79876-5_37">de Moura &amp; Ullrich, 2021</a>). Given a set of premises and a goal, the model predicts the first Lean tactic (proof command).</p>
+<p>Figure 4 illustrates the four atomic operations and five families of compositional goals. A single tactic can combine multiple atomic operations. For example, to prove <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>∧</mo><mi>q</mi><mo stretchy="false" form="postfix">)</mo><mo>∨</mo><mi>r</mi></mrow><annotation encoding="application/x-tex">(p\land q)\lor r</annotation></semantics></math> given proofs <code>hp : p</code> and <code>hq : q</code>, the tactic <code>exact Or.inl (And.intro hp hq)</code> first constructs a proof of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>∧</mo><mi>q</mi></mrow><annotation encoding="application/x-tex">p\land q</annotation></semantics></math> and then uses it to establish the disjunction.</p>
+<p>We randomize proposition names, hypothesis names, and premise order, and include two distractor premises in each problem. We use greedy decoding and count a prediction as correct only if the entire first tactic exactly matches the reference.</p>
+<p><strong>Baselines.</strong> All methods start from the same 415M-parameter decoder-only Transformer trained from scratch on the four atomic tasks (Appendix B). We evaluate the unadapted base model as a baseline. We compare four HyperNet variants that freeze the base model and generate a LoRA adapter for each query. All four receive the problem text but differ in what additional information they receive about the base model.</p>
+<ul>
+<li>
+<p><strong>Query-only HyperNet</strong> uses the problem text alone.</p>
+</li>
+<li>
+<p><strong>Raw-weight HyperNet</strong> additionally receives a representation of the base model’s static weights (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2512.08785v1#S3.SS3">Hao et al., 2026</a>, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2606.13971v3#S3.SS2">Yang et al., 2026</a>).</p>
+</li>
+<li>
+<p><strong>Hidden-state HyperNet (Hidden)</strong> additionally receives a projection of the base model’s hidden states from its first attempt, matched in dimensionality to the circuit vector.</p>
+</li>
+<li>
+<p><strong>C-HyperNet</strong> additionally receives the circuit vector extracted from the base model’s first attempt.</p>
+</li>
+</ul>
+<p>These comparisons address two questions. First, does providing information about the base model help HyperNet beyond the query alone? Second, does the form of this information matter? Raw-weight provides static model information, whereas Hidden and C-HyperNet capture query-specific computation. Comparing the latter two allows us to examine whether attribution-based features offer an advantage over equally sized hidden-state representations.</p>
+<p>At the compositional training stage, we also include <strong>Direct SFT</strong>, which continues training the base-model weights directly.</p>
+<p><strong>Evaluation protocol.</strong> After training on four atomic tasks, we select HyperNet checkpoints using only atomic validation problems. We test on new atomic problems (RQ1) and all five composition families without further training (RQ2). Task families were held out only during supervised adaptation.</p>
+<p>For compositional training, we adopt a five-fold leave-one-family-out protocol (Figure 5). For each method, all five folds start from a common atomic checkpoint. Each fold trains on four composition families and tests on the fifth. Atomic problems constitute 25% of each training batch. All methods use the same validation problems from the four training families for checkpoint selection. Appendix B details the training and validation data.</p>
+<p>For each of five seeds, we evaluate fixed checkpoints on two test suites. We average accuracy across task families within each suite and then average the two suite scores. We report the mean and sample standard deviation across the five seeds (Appendix E).</p>
+<figure class="story-figure" id="figure-lean-protocol">
+  <div class="figure-toolbar"><span>Figure 5</span><button class="figure-open" type="button" aria-haspopup="dialog">Expand figure <span aria-hidden="true">↗</span></button></div>
+  <a class="figure-fallback" href="assets/lean_eval_protocol.png" target="_blank" rel="noopener" aria-label="Open the figure at full size"><img src="assets/lean_eval_protocol.png" width="1945" height="973" alt="Five-fold evaluation" decoding="async"></a>
+  <figcaption><p><em>Figure 5. Five-fold evaluation after compositional training. All folds of a method start from the same atomic checkpoint. Each fold trains on four families (blue) and holds out one (orange). For each seed, we average accuracy over the five folds within each suite, then average the two suite means.</em></p></figcaption>
+</figure><h3 id="section-3-2">3.2. Does Circuit Information Improve Performance on Familiar Tasks? (RQ1)</h3>
+<p>We first examine whether circuit information helps a hypernetwork generate more effective parameter updates for new problems within familiar task families.</p>
+<p id="table-1"><strong>Table 1.</strong> First-tactic accuracy (%) on new atomic problems (mean ± SD).</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Method</th>
+<th scope="col" style="text-align: right;">Accuracy (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base model</td>
+<td style="text-align: right;">44.50 ± 1.29</td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td style="text-align: right;">68.78 ± 0.87</td>
+</tr>
+<tr>
+<td>Raw-weight</td>
+<td style="text-align: right;">65.62 ± 0.83</td>
+</tr>
+<tr>
+<td>Hidden</td>
+<td style="text-align: right;">51.86 ± 1.08</td>
+</tr>
+<tr>
+<td><strong>C-HyperNet</strong></td>
+<td style="text-align: right;"><strong>71.14 ± 0.92</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Table 1 shows that all four HyperNets outperform the frozen base model. C-HyperNet leads at 71.14%, followed by Query-only at 68.78%.</p>
+<p>Hidden achieves 51.86% accuracy despite receiving a vector of the same dimensionality as the circuit vector. This gap suggests that how the base model’s internal computation is represented matters for adaptation.</p>
+<h3 id="section-3-3">3.3. Can Circuits Improve Zero-Shot Compositional Transfer? (RQ2)</h3>
+<p>We evaluate atomic-stage checkpoints on all five composition families without further training.</p>
+<p id="table-2"><strong>Table 2.</strong> Zero-shot first-tactic accuracy (%) on composition problems (mean ± SD).</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Method</th>
+<th scope="col" style="text-align: right;">Accuracy (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base model</td>
+<td style="text-align: right;">0.05 ± 0.02</td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td style="text-align: right;">2.60 ± 0.22</td>
+</tr>
+<tr>
+<td>Raw-weight</td>
+<td style="text-align: right;">3.92 ± 0.33</td>
+</tr>
+<tr>
+<td>Hidden</td>
+<td style="text-align: right;">3.09 ± 0.23</td>
+</tr>
+<tr>
+<td><strong>C-HyperNet</strong></td>
+<td style="text-align: right;"><strong>6.50 ± 0.40</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Table 2 shows that C-HyperNet achieves 6.50%, 3.90 percentage points above Query-only (2.60%). Both models solve problems from only two families. C-HyperNet outperforms Query-only on both across all five seeds, averaging 17.92% vs. 7.32% on And-Or and 14.56% vs. 5.68% on Nested OR.</p>
+<h3 id="section-3-4">3.4. Does Circuit Information Still Help After Compositional Training? (RQ2)</h3>
+<p>We now test whether circuit information helps a hypernetwork trained on four composition families generalize to a fifth.</p>
+<p>We use the five-fold protocol described in Section 3.1 (Figure 5), following the staged evaluation of <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2509.25123">Yuan et al. (2025)</a>.</p>
+<p id="table-3"><strong>Table 3.</strong> First-tactic accuracy (%) on held-out composition families (mean ± SD across five seeds).</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Method</th>
+<th scope="col" style="text-align: right;">Held-out accuracy (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Direct SFT</td>
+<td style="text-align: right;">7.14 ± 0.54</td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td style="text-align: right;">7.28 ± 0.42</td>
+</tr>
+<tr>
+<td>Raw-weight</td>
+<td style="text-align: right;">10.18 ± 0.52</td>
+</tr>
+<tr>
+<td>Hidden</td>
+<td style="text-align: right;">9.70 ± 0.45</td>
+</tr>
+<tr>
+<td><strong>C-HyperNet</strong></td>
+<td style="text-align: right;"><strong>13.39 ± 0.39</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>C-HyperNet achieves the highest mean held-out accuracy (13.39%), outperforming Query-only (7.28%) across all five seeds (Table 3).</p>
+<p>The gap is largest on And-Or, where C-HyperNet achieves 42.36% accuracy and Query-only achieves 13.22%. The gap is smaller on Nested OR. Both models average less than 1% accuracy on each of the remaining three families. These three families impose stricter compositional requirements, as every reference tactic involves nested constructors and at least two premises.</p>
+<h3 id="section-3-5">3.5. Circuit-Guided Adaptation on ARC-AGI-1</h3>
+<p>To test whether the approach extends beyond symbolic logic proofs, we evaluate C-HyperNet on <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1911.01547">ARC-AGI-1</a> (Chollet, 2019). Each task provides examples of a grid transformation and asks the model to apply the same rule to a new input grid. We either apply the generated LoRA adapter directly or use it to initialize test-time fine-tuning (TTFT).</p>
+<p>Our backbone is Qwen3-4B (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2505.09388">Yang et al., 2025</a>) trained on <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2404.07353">RE-ARC</a> (Hodel, 2024) data, following a grid-adaptation pipeline derived from <a target="_blank" rel="noopener noreferrer" href="https://github.com/1ytic/NVARC/blob/main/nvarc_2025.pdf">NVARC (Sorokin &amp; Puget, 2025)</a>.</p>
+<p>We evaluate all 400 public validation tasks (419 test inputs) using task-averaged exact@2. A prediction is correct if either of the two selected candidates exactly matches the target grid (Appendix B). The same validation set is used for checkpoint selection.</p>
+<h4>Applying the generated LoRA directly</h4>
+<p>C-HyperNet achieves 17.250% exact@2 and Query-only achieves 17.000% with the same training data and update budget. The frozen backbone scores 16.375%, and Direct SFT scores 17.125% under a different training budget.</p>
+<p>With the C-HyperNet checkpoint and prompts held fixed, shuffling circuit vectors across views reduces accuracy to 16.125% and disabling circuit conditioning reduces it to 15.000%. These results suggest that C-HyperNet uses circuit information when generating adapters for ARC tasks.</p>
+<h4>Using the generated LoRA as a warm start for TTFT</h4>
+<p>An ARC prediction receives no credit for a partially correct grid. If the generated adapter captures part of the transformation, it may still provide a useful starting point for learning from the task examples.</p>
+<p>Building on prior work on hypernetwork-generated initialization (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2211.12485">Phang et al., 2023</a>), we test whether a problem-specific initialization improves test-time fine-tuning (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1909.13231">Sun et al., 2020</a>, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2411.07279">Akyürek et al., 2025</a>).</p>
+<p>Both hypernetworks use signals from the original backbone to generate a LoRA adapter for that same backbone. For each ARC task, we fine-tune only the adapter on augmented versions of the task’s input–output examples (Appendix B).</p>
+<p>C-HyperNet initialization achieves 47.625% exact@2, 5.00 percentage points above standard initialization (42.625%) and 2.50 points above Query-only initialization (45.125%) (Table 4).</p>
+<p id="table-4"><strong>Table 4.</strong> Task-mean exact@2 on ARC-AGI-1 public validation. Direct inference uses no gradient updates. All TTFT runs use the original backbone.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Mode</th>
+<th scope="col">Backbone</th>
+<th scope="col">Adapter or control</th>
+<th scope="col" style="text-align: right;">Exact@2 (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Direct</td>
+<td>Original</td>
+<td>None</td>
+<td style="text-align: right;">16.375</td>
+</tr>
+<tr>
+<td></td>
+<td>Direct SFT</td>
+<td>None</td>
+<td style="text-align: right;">17.125</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>Query-only</td>
+<td style="text-align: right;">17.000</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>C-HyperNet</td>
+<td style="text-align: right;">17.250</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>Shuffled circuits</td>
+<td style="text-align: right;">16.125</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>Masked circuit</td>
+<td style="text-align: right;">15.000</td>
+</tr>
+<tr>
+<td>TTFT</td>
+<td>Original</td>
+<td>Standard init.</td>
+<td style="text-align: right;">42.625</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>Query-only init.</td>
+<td style="text-align: right;">45.125</td>
+</tr>
+<tr>
+<td></td>
+<td>Original</td>
+<td>C-HyperNet init.</td>
+<td style="text-align: right;">47.625</td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="analysis-1" class="article-section filled-section" aria-label="How Does C-HyperNet Support Compositional Transfer?"><div class="section-heading"><h2><span class="section-number">4.</span> How Does C-HyperNet Support Compositional Transfer?</h2></div><p>In our Lean experiments, C-HyperNet achieves higher mean accuracy than Query-only on held-out combinations across all five seeds. Even when a combination is new, the circuit may still carry traces of familiar atomic operations. Can HyperNet use these traces to help the base model combine them?</p>
+<p>We examine how C-HyperNet uses circuit information, whether representations of new combinations reveal familiar operations, and how specific HyperNet features help combine them.</p>
+<h3 id="section-4-1">4.1. Does Each Problem Need Its Own Circuit?</h3>
+<p>A circuit is extracted from the base model’s computation on a particular problem. However, different problems involving similar reasoning may elicit similar patterns of internal computation. If C-HyperNet exploits these shared patterns, replacing a problem’s circuit with one from the same task family may have little effect on accuracy.</p>
+<p>We compare three interventions against the C-HyperNet checkpoints in Table 3. During compositional training, we randomly reassign circuit vectors across each batch, then restore the correct pairings at evaluation. For the two inference interventions, we keep the normally trained checkpoints fixed. We either replace each circuit vector with one from another problem in the same family or mask the circuit token entirely (Appendix E).</p>
+<p id="table-5"><strong>Table 5.</strong> Held-out accuracy and paired change from the matched condition (mean ± SD).</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Training</th>
+<th scope="col">Inference</th>
+<th scope="col" style="text-align: right;">OOD (%)</th>
+<th scope="col" style="text-align: right;">Δ (pp)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Matched</td>
+<td>Matched</td>
+<td style="text-align: right;">13.39 ± 0.39</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td>Batch shuffle</td>
+<td>Matched</td>
+<td style="text-align: right;">7.58 ± 0.23</td>
+<td style="text-align: right;">−5.80 ± 0.23</td>
+</tr>
+<tr>
+<td>Matched</td>
+<td>Within-family swap</td>
+<td style="text-align: right;">13.31 ± 0.40</td>
+<td style="text-align: right;">−0.08 ± 0.15</td>
+</tr>
+<tr>
+<td>Matched</td>
+<td>Token masked</td>
+<td style="text-align: right;">12.26 ± 0.20</td>
+<td style="text-align: right;">−1.13 ± 0.25</td>
+</tr>
+</tbody>
+</table></div>
+<p>Shuffling circuits during training lowers accuracy from 13.39% to 7.58% (Table 5). Swapping them within families at inference barely changes accuracy (13.31%). Of 25,000 answers, 106 change from correct to incorrect and 87 from incorrect to correct. Masking the circuit token reduces accuracy to 12.26%, a drop of 1.13 percentage points.</p>
+<p>The contrast between swapping and masking circuits suggests that C-HyperNet may exploit computational patterns shared across problems within the same family. If these patterns reflect individual atomic operations, problems from different composition families may also elicit similar patterns whenever they share an operation. We therefore ask whether these operations can be identified in the circuit representations of compositional problems.</p>
+<h3 id="section-4-2">4.2. Can We Identify Familiar Operations in New Combinations?</h3>
+<p>After atomic training, we freeze C-HyperNet and probe its circuit and query encodings separately before fusion. We also probe the base model’s final query states. We train each attention probe only on atomic examples of AND, OR-L, OR-R, and ID.</p>
+<p>On 2,500 composition problems (500 per family), we rank AND, OR-L, and OR-R. A ranking succeeds if every relevant operation scores strictly above every irrelevant one (Appendix D).</p>
+<p id="table-6"><strong>Table 6.</strong> Probe ranking success (%) on composition problems by family and input representation.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Family</th>
+<th scope="col" style="text-align: right;">Base</th>
+<th scope="col" style="text-align: right;">HN Circuit</th>
+<th scope="col" style="text-align: right;">HN Query</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>And-Or</td>
+<td style="text-align: right;">7.20</td>
+<td style="text-align: right;">33.20</td>
+<td style="text-align: right;">49.00</td>
+</tr>
+<tr>
+<td>Or-And</td>
+<td style="text-align: right;">9.40</td>
+<td style="text-align: right;">23.00</td>
+<td style="text-align: right;">16.40</td>
+</tr>
+<tr>
+<td>And-Or-And</td>
+<td style="text-align: right;">12.20</td>
+<td style="text-align: right;">29.60</td>
+<td style="text-align: right;">34.60</td>
+</tr>
+<tr>
+<td>Nested AND</td>
+<td style="text-align: right;">30.40</td>
+<td style="text-align: right;">55.20</td>
+<td style="text-align: right;">93.40</td>
+</tr>
+<tr>
+<td>Nested OR</td>
+<td style="text-align: right;">60.60</td>
+<td style="text-align: right;">65.40</td>
+<td style="text-align: right;">60.60</td>
+</tr>
+<tr>
+<td><strong>Overall</strong></td>
+<td style="text-align: right;"><strong>23.96</strong></td>
+<td style="text-align: right;"><strong>41.28</strong></td>
+<td style="text-align: right;"><strong>50.80</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The circuit probe outperforms the base probe in all five families, while C-HyperNet’s query probe scores highest overall (Table 6). The rankings do not capture operation order. We next test whether HyperNet helps the base model combine these operations.</p>
+<h3 id="section-4-3">4.3. How Does HyperNet Help the Base Model Combine Atomic Operations?</h3>
+<p>If a group of HyperNet features supports a particular way of combining familiar operations, removing it should impair that combination while largely sparing the individual operations and other ways of combining them.</p>
+<p><strong>Identifying candidate features.</strong> After atomic training, we hold out And-Or in one experiment and Nested OR in another. In each case, we continue training C-HyperNet and Query-only on the other four composition families. We fit sparse autoencoders (SAEs) to intermediate activations during LoRA generation (<a target="_blank" rel="noopener noreferrer" href="https://transformer-circuits.pub/2023/monosemantic-features/">Bricken et al., 2023</a> and <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2309.08600">Cunningham et al., 2023</a>). We call an SAE feature at a particular location a <em>node</em>.</p>
+<p>For each held-out family, we rank SAE features separately in each model and select equal-sized groups for ablation (Appendix D). With weights frozen, we subtract the selected features’ decoded contributions from HyperNet’s activations during LoRA generation. We ablate the same group across all nine tasks and score the adapted base model’s first tactic.</p>
+<p><strong>How selective is the effect?</strong> We select feature groups on development data and pool the two test suites per seed. We define selectivity as</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><msub><mi>D</mi><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">t</mi></mrow></msub><mo>−</mo><mrow><mi mathvariant="normal">max</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>D</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">c</mi></mrow></msub><mo>,</mo><msub><mi>D</mi><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">n</mi></mrow></msub><mo>,</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">
+S = D_{\mathrm{target}} - \max(D_{\mathrm{atomic}}, D_{\mathrm{seen}}, 0),
+</annotation></semantics></math></div>
+<p>where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>D</mi><annotation encoding="application/x-tex">D</annotation></semantics></math> denotes the relative drop in accuracy.</p>
+<p id="table-7"><strong>Table 7.</strong> Feature ablation. Arrows show mean relative changes in accuracy. We report per-target selectivity as mean ± SD.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col"></th>
+<th scope="col" style="text-align: right;">Target (%)</th>
+<th colspan="3" scope="colgroup">Relative change (%)</th>
+<th scope="col" style="text-align: right;">Selectivity</th>
+</tr>
+<tr>
+<th scope="col"><strong>Generator</strong></th>
+<th scope="col" style="text-align: right;"><strong>Before → after</strong></th>
+<th scope="col" style="text-align: right;"><strong>Target</strong></th>
+<th scope="col" style="text-align: right;"><strong>Atomic</strong></th>
+<th scope="col" style="text-align: right;"><strong>Seen</strong></th>
+<th scope="col" style="text-align: right;"><strong>(pp)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="panel-label">
+<td colspan="6"><em>And-Or held out</em></td>
+</tr>
+<tr>
+<td>C-HyperNet</td>
+<td style="text-align: right;">42.36 → 15.34</td>
+<td style="text-align: right;">↓63.78</td>
+<td style="text-align: right;">↓0.17</td>
+<td style="text-align: right;">↓0.47</td>
+<td style="text-align: right;"><strong>63.29 ± 2.98</strong></td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td style="text-align: right;">13.22 → 6.86</td>
+<td style="text-align: right;">↓47.30</td>
+<td style="text-align: right;">↓6.12</td>
+<td style="text-align: right;">↓53.79</td>
+<td style="text-align: right;">−6.50 ± 10.07</td>
+</tr>
+<tr class="panel-label">
+<td colspan="6"><em>Nested OR held out</em></td>
+</tr>
+<tr>
+<td>C-HyperNet</td>
+<td style="text-align: right;">24.46 → 16.54</td>
+<td style="text-align: right;">↓32.42</td>
+<td style="text-align: right;">↑4.51</td>
+<td style="text-align: right;">↓6.40</td>
+<td style="text-align: right;"><strong>26.02 ± 2.01</strong></td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td style="text-align: right;">22.32 → 4.06</td>
+<td style="text-align: right;">↓81.90</td>
+<td style="text-align: right;">↑4.35</td>
+<td style="text-align: right;">↓59.04</td>
+<td style="text-align: right;">22.87 ± 4.92</td>
+</tr>
+<tr class="panel-label">
+<td colspan="6"><em>Mean selectivity across both targets (pp)</em></td>
+</tr>
+<tr>
+<td colspan="5">C-HyperNet</td>
+<td style="text-align: right;"><strong>44.66</strong></td>
+</tr>
+<tr>
+<td colspan="5">Query-only</td>
+<td style="text-align: right;">8.18</td>
+</tr>
+</tbody>
+</table></div>
+<p>C-HyperNet exhibits higher average selectivity than Query-only, with most of the difference coming from And-Or (Table 7). Ablating C-HyperNet features reduces And-Or accuracy by 63.78% but seen-composition accuracy by only 0.47%. In Query-only, the loss on seen compositions (53.79%) exceeds that on And-Or (47.30%). On Nested OR, the two models have similar selectivity despite a larger target loss in Query-only (Table 10).</p>
+<h4>Can the models combine operations they can perform individually?</h4>
+<p>We use 500 matched And-Or triplets excluded from feature selection. A and B test AND and OR-L separately. In C, the model must pass the proof constructed in A to the constructor used in B.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Task</th>
+<th scope="col">Given</th>
+<th scope="col">Goal</th>
+<th scope="col">Both models before ablation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>f : p, g : q</td>
+<td>p ∧ q</td>
+<td><code>exact And.intro f g</code></td>
+</tr>
+<tr>
+<td>B</td>
+<td>f : p</td>
+<td>p ∨ r</td>
+<td><code>exact Or.inl f</code></td>
+</tr>
+<tr>
+<td>C</td>
+<td>f : p, g : q</td>
+<td>(p ∧ q) ∨ r</td>
+<td><code>exact Or.inl (And.intro f g)</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Before ablation, both models solve A and B on 217 of the 500 triplets. On those same triplets, C-HyperNet solves C in 147 cases (67.74%) and Query-only in 41 (18.89%). Even when both models can perform the individual operations, C-HyperNet combines them more often.</p>
+<h4>Where does the nested proof break?</h4>
+<p>After ablation, both models still solve A and B in this example. Both now fail on C, but in different ways.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Model</th>
+<th scope="col">First tactic on C after ablation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C-HyperNet</td>
+<td><code>exact And.intro (And.intro f g)</code></td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td><code>exact And.intro f g) g</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>When only C becomes incorrect (Table 8), C-HyperNet usually preserves the inner proof but writes the wrong outer constructor (104/139). Query-only usually produces a single AND with an unmatched closing parenthesis (23/30).</p>
+<p id="table-8"><strong>Table 8.</strong> Error patterns on triplets where both atomic tasks remain correct but the composition becomes incorrect after ablation. Percentages use each model’s own set of errors.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Error pattern</th>
+<th scope="col" style="text-align: right;">C-HyperNet</th>
+<th scope="col" style="text-align: right;">Query-only</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Intact inner, wrong outer</td>
+<td style="text-align: right;"><strong>104/139 (74.82%)</strong></td>
+<td style="text-align: right;">0/30 (0%)</td>
+</tr>
+<tr>
+<td>Single AND, stray parenthesis</td>
+<td style="text-align: right;">27/139 (19.42%)</td>
+<td style="text-align: right;"><strong>23/30 (76.67%)</strong></td>
+</tr>
+<tr>
+<td>Malformed prefix</td>
+<td style="text-align: right;">4/139 (2.88%)</td>
+<td style="text-align: right;">2/30 (6.67%)</td>
+</tr>
+<tr>
+<td>Other</td>
+<td style="text-align: right;">4/139 (2.88%)</td>
+<td style="text-align: right;">5/30 (16.67%)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The same contrast holds on the 17 triplets common to both models’ error sets in Table 8. C-HyperNet keeps the inner proof under a wrong outer constructor in 14 cases. Query-only produces a single AND with a stray closing parenthesis in 12.</p>
+<h4>Can a Circuit-Conditioned HyperNet Compose Atomic Skills?</h4>
+<p>Even when both models solve AND and OR-L separately, C-HyperNet combines them more often. Its feature ablations are more selective on average, especially on And-Or, where ablation often disrupts the outer constructor while leaving the inner proof intact.</p>
+<p>We hypothesize that HyperNet combines circuit patterns associated with two familiar operations to generate a weight update for a new problem. How individual circuit features shape this update remains open.</p></section>
+<section id="analysis-2" class="article-section filled-section" aria-label="Can HyperNet Help Locate Functional Nodes in the Base Model?"><div class="section-heading"><h2><span class="section-number">5.</span> Can HyperNet Help Locate Functional Nodes in the Base Model?</h2></div><p>Section 4.3 examined which features inside C-HyperNet help the base model combine atomic skills. We now ask whether C-HyperNet can help us locate the nodes that support a particular skill in the base model itself.</p>
+<p>Consider OR-R and OR-L. Both introduce a disjunction, but they use different premises. Ablating a group of nodes might disrupt both tasks equally. To locate nodes specific to OR-R, we want the ablation to impair OR-R while largely preserving OR-L and the other atomic tasks.</p>
+<h3 id="section-5-1">5.1. How HyperNet Assists Feature Selection</h3>
+<p>We target AND, OR-L, OR-R, and ID (direct premise citation) in turn. <em>Direct</em> uses attribution and ablation in the base model to rank candidate features. <em>Joint</em> also asks how removing each candidate from the circuit affects task-specific features in C-HyperNet (Figure 6).</p>
+<p><em>Identify task features in HyperNet.</em> We freeze C-HyperNet after atomic training and use a sparse autoencoder to decompose its activations during LoRA generation. On development problems, we use attribution to find candidate groups, ablate their decoded contributions, and regenerate the LoRA. We fix a group <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> whose removal preferentially impairs the target task. We call its activations the <em>task readout</em>.</p>
+<p><em>Trace the response to a circuit edit.</em> Each candidate <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math> is a transcoder feature in a base-model MLP. We remove all occurrences of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math> and their incident edges from a copy of the circuit. We recompute the circuit vector and run C-HyperNet again with the same query. Joint favors candidates whose removal changes the task readout more on the target than on the other three tasks. We normalize the changes to account for differences in activation scale.</p>
+<p><em>Test the selected groups in the base model.</em> For each target, we fix two equally sized groups on development data. We then ablate each group separately in the original base model without LoRA. Both methods use the same fresh problems, 100 per atomic task, with a separate set for each target.</p>
+<figure class="story-figure story-figure--tall" id="figure-localization">
+  <div class="figure-toolbar"><span>Figure 6</span><button class="figure-open" type="button" aria-haspopup="dialog">Expand figure <span aria-hidden="true">↗</span></button></div>
+  <a class="figure-fallback" href="assets/hypernet_assisted_localization.png" target="_blank" rel="noopener" aria-label="Open the figure at full size"><img src="assets/hypernet_assisted_localization.png" width="1073" height="1466" alt="HyperNet-assisted feature selection" decoding="async"></a>
+  <figcaption><p><em>Figure 6. HyperNet-assisted feature selection. Direct uses attribution and ablation in the base model (left). Joint also measures how a fixed group of task features <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> in C-HyperNet responds when we remove a candidate <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math> from the circuit (right). We test both selected groups on fresh problems by ablating them in the original base model without LoRA.</em></p></figcaption>
+</figure><h3 id="section-5-2">5.2. How Selective Are the Effects of Ablation?</h3>
+<p>Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>b</mi><mi>i</mi></msub><annotation encoding="application/x-tex">b_i</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>a</mi><mi>i</mi></msub><annotation encoding="application/x-tex">a_i</annotation></semantics></math> count correct first tactics on task <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math> before and after ablation. We measure the relative loss on the target <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math> and the relative change on the other three tasks,</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mfrac><mrow><msub><mi>b</mi><mi>t</mi></msub><mo>−</mo><msub><mi>a</mi><mi>t</mi></msub></mrow><msub><mi>b</mi><mi>t</mi></msub></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>C</mi><mo>=</mo><mfrac><mrow><munder><mo>∑</mo><mrow><mi>i</mi><mo>≠</mo><mi>t</mi></mrow></munder><mo stretchy="false" form="prefix">|</mo><msub><mi>b</mi><mi>i</mi></msub><mo>−</mo><msub><mi>a</mi><mi>i</mi></msub><mo stretchy="false" form="prefix">|</mo></mrow><mrow><munder><mo>∑</mo><mrow><mi>i</mi><mo>≠</mo><mi>t</mi></mrow></munder><msub><mi>b</mi><mi>i</mi></msub></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+L=\frac{b_t-a_t}{b_t},\qquad C=\frac{\sum_{i\ne t}|b_i-a_i|}{\sum_{i\ne t}b_i}.
+</annotation></semantics></math></div>
+<p>Taking the absolute change for each task prevents a gain on one task from canceling a loss on another. For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">C&gt;0</annotation></semantics></math>, the selectivity ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo>=</mo><mi>L</mi><mi>/</mi><mi>C</mi></mrow><annotation encoding="application/x-tex">R=L/C</annotation></semantics></math> measures how concentrated the effect is on the target.</p>
+<p id="table-9"><strong>Table 9.</strong> Functional selectivity of base-model features selected by Direct and Joint. Higher <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math> indicates greater selectivity. The mean gives each target equal weight.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col"></th>
+<th colspan="2" scope="colgroup">Target <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> (%)</th>
+<th colspan="2" scope="colgroup">Others <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math> (%)</th>
+<th colspan="2" scope="colgroup">Ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math></th>
+</tr>
+<tr>
+<th scope="col"><strong>Task</strong></th>
+<th scope="col" style="text-align: right;"><strong>Direct</strong></th>
+<th scope="col" style="text-align: right;"><strong>Joint</strong></th>
+<th scope="col" style="text-align: right;"><strong>Direct</strong></th>
+<th scope="col" style="text-align: right;"><strong>Joint</strong></th>
+<th scope="col" style="text-align: right;"><strong>Direct</strong></th>
+<th scope="col" style="text-align: right;"><strong>Joint</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AND</td>
+<td style="text-align: right;">32.35</td>
+<td style="text-align: right;">35.29</td>
+<td style="text-align: right;">14.49</td>
+<td style="text-align: right;">13.04</td>
+<td style="text-align: right;">2.23</td>
+<td style="text-align: right;"><strong>2.71</strong></td>
+</tr>
+<tr>
+<td>OR-L</td>
+<td style="text-align: right;">41.46</td>
+<td style="text-align: right;">43.90</td>
+<td style="text-align: right;">6.29</td>
+<td style="text-align: right;">5.59</td>
+<td style="text-align: right;">6.59</td>
+<td style="text-align: right;"><strong>7.85</strong></td>
+</tr>
+<tr>
+<td>OR-R</td>
+<td style="text-align: right;">68.00</td>
+<td style="text-align: right;">52.00</td>
+<td style="text-align: right;">42.07</td>
+<td style="text-align: right;">18.62</td>
+<td style="text-align: right;">1.62</td>
+<td style="text-align: right;"><strong>2.79</strong></td>
+</tr>
+<tr>
+<td>ID</td>
+<td style="text-align: right;">59.72</td>
+<td style="text-align: right;">56.94</td>
+<td style="text-align: right;">14.81</td>
+<td style="text-align: right;">8.33</td>
+<td style="text-align: right;">4.03</td>
+<td style="text-align: right;"><strong>6.83</strong></td>
+</tr>
+<tr>
+<td colspan="5">Mean selectivity across tasks</td>
+<td style="text-align: right;">3.62</td>
+<td style="text-align: right;"><strong>5.04</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Across all four targets, Joint yielded smaller overall changes on the other tasks and higher selectivity estimates than Direct (Table 9 and Appendix D). For AND and OR-L, ablating the Joint group caused a larger loss on the target. For OR-R and ID, the target loss was smaller, but the effects on the other tasks shrank by a larger proportion.</p></section>
+<section id="related-work" class="article-section filled-section" aria-label="Related Work"><div class="section-heading"><h2><span class="section-number">6.</span> Related Work</h2></div><h3 id="section-6-1">6.1. What Guides Parameter Generation?</h3>
+<p>Hypernetworks generate parameters for other networks (<a target="_blank" rel="noopener noreferrer" href="https://openreview.net/forum?id=rkpACe1lx">Ha et al., 2017</a>). Methods for adaptation differ in what they tell the generator about the task and the target model.</p>
+<p><a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2211.12485">HyperTuning</a> (Phang et al., 2023) and <a target="_blank" rel="noopener noreferrer" href="https://aclanthology.org/2023.acl-long.631/">HINT</a> (Ivison et al., 2023) generate adaptation parameters from demonstrations or instructions. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v267/charakorn25a.html">Text-to-LoRA</a> (Charakorn et al., 2025) maps a task description to a LoRA adapter in one forward pass. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2603.07236">HY-WU</a> (Wu et al., 2026) generates a separate weight update for each image editing request.</p>
+<p>Weight-space learning (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2603.10090">Han et al., 2026</a>) also includes predicting initial weights from architecture graphs (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2405.16287">LoGAH</a>, Zhou et al., 2024) and generating parameter blocks by recurrent diffusion (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2501.11587">RPG</a>, Wang et al., 2025a). For adaptation, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2512.08785v1#S3.SS3">LoFA</a> (Hao et al., 2026) and <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2606.13971v3#S3.SS2">Prompt2Effect</a> (Yang et al., 2026) condition the generator on both the task description and the base model’s weights. In a frozen model the weights stay fixed across queries, yet the features that contribute to each answer can change.</p>
+<p>To encode context in a LoRA adapter, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2602.15902">Doc-to-LoRA</a> (Charakorn et al., 2026) uses layerwise activations and <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2602.06358">SHINE</a> (Liu et al., 2026) uses layerwise memory states. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2610.01934">Khan et al. (2026)</a> use query hidden states to predict LoRA factors and distributions over updates.</p>
+<p>The form of a representation can affect how readily a downstream model can use it (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2002.10689">Xu et al., 2020</a>, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2605.09294">Ustaomeroglu &amp; Qu, 2026</a>). C-HyperNet summarizes active features and their estimated contributions to the first answer. Section 3 compares this circuit vector with an equally sized projection of hidden states from the same attempt.</p>
+<h3 id="section-6-2">6.2. Weight-Space Programming and Learned Updates</h3>
+<p>In the study by <a target="_blank" rel="noopener noreferrer" href="https://rikiyat.github.io/blog/weight-space-programming/">Takehi et al. (2026)</a>, a Weight-Space Programming (WSP) agent <a target="_blank" rel="noopener noreferrer" href="https://raw.githubusercontent.com/RikiyaT/lm_understand-logs/main/exp8_math/runs/p50c/turns/t001/prompt.txt">tested weight edits</a> on practice problems and found one that reduced repetitive reasoning in Qwen. In a multimodal study, <a target="_blank" rel="noopener noreferrer" href="https://amrit-singh-bedi.github.io/blog-safety-alignment.html">Yousaf et al. (2026)</a> also let the agent generate test cases to discover recurring failures.</p>
+<p><a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2611.18114v1#S6">Interpretable Weight-Space Programming</a> (iWSP, Mehta et al., 2026) uses an agent to construct networks whose computation can be inspected. In one <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2611.18114v1#S2">example</a>, the agent starts from a task specification and uses evaluation feedback to write <a target="_blank" rel="noopener noreferrer" href="https://github.com/csinva/weight-space-programming-autoresearch/blob/main/experiments/runs/opus55/gcd-three-digits-opus55-s2/program.md">code that constructs a small Transformer’s weights</a>. The construction makes it possible to trace how the network implements the algorithm.</p>
+<p><strong>What carries over to a new problem?</strong> The Qwen model reuses one edit across questions. C-HyperNet learns a rule for generating a new edit for each question. Training uses the loss on the reference answer even when the model’s explanation gives little indication of the error’s cause (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2305.04388">Turpin et al., 2023</a>, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2307.13702">Lanham et al., 2023</a>). This flexibility requires tracing the first attempt on each new problem. Our Lean experiments compare hypernetwork inputs. A direct comparison with a WSP agent remains open.</p>
+<p>Muhan Zhang’s <a target="_blank" rel="noopener noreferrer" href="https://elsewhere.news/en/5ycapital/astra5y-view">5Y View</a> (<a target="_blank" rel="noopener noreferrer" href="https://mp.weixin.qq.com/s/Idwm4ab-leLJc5sWHIijEQ">original post</a>) discusses writing information into weights for use after the source context is removed. Our adapter applies only to the current problem.</p>
+<h3 id="section-6-3">6.3. Circuit-Based Verification and Adaptation</h3>
+<p><a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2510.09312v2#S3.SS2">CRV</a> (<a target="_blank" rel="noopener noreferrer" href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/c7b5a35ea98b62512a869c19ea7b03cb-Abstract-Conference.html">Zhao et al., 2026</a>) and <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2602.07080v1#S3">CodeCircuit</a> (He et al., 2026) summarize attribution graphs to predict the correctness of reasoning steps and generated code, respectively. On Python code, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2602.07080v1#S4">He et al. (2026, Table 1)</a> report an AUROC of 79.89 for a classifier using graph statistics and 51.25 for maximum token probability. Both studies also correct some errors by intervening on local feature activations (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2510.09312v2#S4.SS4">CRV, §4.4</a>, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2602.07080v1#S4.SS4">CodeCircuit, §4.4</a>).</p>
+<p>Circuit analysis can also inform weight updates. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v267/wang25ak.html">Wang et al. (2025b)</a> use it to guide the allocation of LoRA capacity across layers. C-HyperNet learns to generate the updates themselves. Following CRV and CodeCircuit, we summarize the attribution graph (<a target="_blank" rel="noopener noreferrer" href="https://transformer-circuits.pub/2025/attribution-graphs/methods.html">Ameisen et al., 2025</a>) as a vector. The hypernetwork takes this vector and the query as input and predicts low-rank updates for multiple layers. The loss on the second attempt trains the generator directly, without labels for individual reasoning steps.</p>
+<p><a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2607.18921v3#S3.SS1">Sheng and Fu (2026)</a> show that conclusions about circuits depend on what is extracted and how it is compared. We probe for familiar operations in new combinations (Section 4.2) and separately test how ablating HyperNet features affects composition (Section 4.3). In Section 5, we use C-HyperNet’s responses to circuit edits to locate task-specific features in the base model.</p>
+<h3 id="section-6-4">6.4. Looped Transformers and Test-Time Adaptation</h3>
+<p>Looped Transformers carry hidden states from one iteration to the next and repeatedly apply a shared set of weights (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2502.17416">Saunshi et al., 2025</a>, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2510.25741">Zhu et al., 2025</a>). On multi-hop problems, later iterations can use entities retrieved earlier (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2604.07822v2#A5">Kohli et al., 2026</a>). In a traversal task, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2609.33144v1#S4.SS3">Liang et al. (2026)</a> find that answer supervision alone can teach a looped model to track which relations it has already used. Earlier errors can also <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2609.33144v1#S5">persist across iterations</a>.</p>
+<p>C-HyperNet also uses an earlier computation to guide a later one. The information passes through the circuit vector and changes the effective weights for the second attempt. Tracing the first response adds computation. Comparing the two approaches at equal inference cost remains an open question.</p>
+<p>Test-time training adjusts parameters by taking gradient steps on examples available at inference time (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2411.07279">Akyürek et al., 2025</a>). C-HyperNet generates an adapter in one forward pass of the hypernetwork. On ARC-AGI-1 we test the generated adapter directly and as an initialization for further gradient updates on the task’s examples (Table 4).</p>
+<h3 id="section-6-5">6.5. Compositional Generalization</h3>
+<p>SCAN tests whether familiar operations transfer to new combinations of navigation commands (<a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v80/lake18a.html">Lake and Baroni, 2018</a>). CFQ varies the distribution of compounds while keeping the distributions of their constituent atoms similar (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1912.09713">Keysers et al., 2020</a>). In a synthetic setting, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2509.25123">Yuan et al. (2025)</a> show that reinforcement learning can combine previously learned string transformations and transfer to harder combinations. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2512.07783">Zhang et al. (2025)</a> vary pre-training, mid-training and reinforcement learning to distinguish compositional and contextual generalization.</p>
+<p>In Lean, a new combination can require using a proof of a conjunction as an argument to disjunction introduction (Figure 4). We first test whether the generator can combine operations it has seen only in isolation. We then ask whether training on four other composition families helps it transfer to a held-out family (Figure 5).</p></section>
+<section id="discussion" class="article-section filled-section" aria-label="Discussion and Limitations"><div class="section-heading"><h2><span class="section-number">7.</span> Discussion and Limitations</h2></div><p>C-HyperNet can learn to improve the base model’s answers without being told what went wrong. Using reference answers as supervision, it learns to generate a temporary weight update from the query and the circuit of the first attempt. Swapping circuits within a task family had little effect on overall accuracy, suggesting that C-HyperNet may rely on computational patterns shared across related problems.</p>
+<p>Our probe found clues about familiar operations in the circuit encoding. We hypothesize that C-HyperNet uses these clues to generate updates that help the base model combine skills it already has. On And-Or problems where both models correctly performed AND and OR-L separately, C-HyperNet combined them successfully more often than Query-only. Feature ablations further suggest that some features in C-HyperNet contribute specifically to composition, as removing them can disrupt the combined proof while preserving both atomic skills.</p>
+<p>Learning to modify a model may also help us understand it. C-HyperNet learned to generate weight updates without labels identifying which base-model features support each task. Yet its response to circuit edits helped us select features whose ablation had more task-specific effects. A comparison using the same selection rule for both methods would clarify how much the readout contributes.</p>
+<h4>Limitations and next steps</h4>
+<p>It remains unclear how C-HyperNet translates individual circuit features into weight updates that support skill composition. Our Lean evaluation covers only the first tactic, so we still need to test whether these gains extend to complete proofs and more complex reasoning tasks. Extracting a circuit for each problem also adds to inference cost.</p>
+<h4>Use of AI assistants</h4>
+<p>We used AI coding and writing assistants to help write scripts for experiments and data analysis, prepare figures, and draft and edit the manuscript. The authors directed the research design and take full responsibility for the content.</p>
+<h4>Impact statement</h4>
+<p>This work investigates how a model’s internal computation can inform temporary weight updates and help researchers identify features that affect its behavior. The reported evaluations concern first tactics and puzzle grids. An incorrect proof step can still follow a correct opening, and a candidate feature that matters on one set of tasks can also affect others. These limitations matter if generated updates or feature rankings are used to make decisions about the reliability of a model.</p>
+<p><a target="_blank" rel="noopener noreferrer" href="https://github.com/Veri-Safe/circuit-hypernet">Code</a> · <a target="_blank" rel="noopener noreferrer" href="https://hitzjq.github.io/Circuit-HyperNet-Blog/Circuit-HyperNet.pdf">Download PDF</a> · <a target="_blank" rel="noopener noreferrer" href="https://doi.org/10.5281/zenodo.24566714">DOI 10.5281/zenodo.24566714</a></p></section>
+<section id="references" class="article-section filled-section" aria-label="References"><div class="section-heading"><h2>References</h2></div><ul>
+<li>Akyürek, E., Damani, M., Zweiger, A., Qiu, L., Guo, H., Pari, J., Kim, Y., and Andreas, J. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2411.07279">The Surprising Effectiveness of Test-Time Training for Few-Shot Learning</a>. In <em>ICML</em>, 2025.</li>
+<li>Ameisen, E., Lindsey, J., Pearce, A., Gurnee, W., Turner, N. L., Chen, B., Citro, C., Abrahams, D., Carter, S., Hosmer, B., Marcus, J., Sklar, M., Templeton, A., Bricken, T., McDougall, C., Cunningham, H., Henighan, T., Jermyn, A., Jones, A., Persic, A., Qi, Z., Ben Thompson, T., Zimmerman, S., Rivoire, K., Conerly, T., Olah, C., and Batson, J. <a target="_blank" rel="noopener noreferrer" href="https://transformer-circuits.pub/2025/attribution-graphs/methods.html">Circuit Tracing: Revealing Computational Graphs in Language Models</a>. <em>Transformer Circuits Thread</em>, 2025.</li>
+<li>Belinkov, Y. <a target="_blank" rel="noopener noreferrer" href="https://aclanthology.org/2022.cl-1.7/">Probing Classifiers: Promises, Shortcomings, and Advances</a>. <em>Computational Linguistics</em>, 2022.</li>
+<li>Bricken, T. et al. <a target="_blank" rel="noopener noreferrer" href="https://transformer-circuits.pub/2023/monosemantic-features/">Towards Monosemanticity: Decomposing Language Models With Dictionary Learning</a>. <em>Transformer Circuits Thread</em>, 2023.</li>
+<li>Charakorn, R., Cetin, E., Tang, Y., and Lange, R. T. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v267/charakorn25a.html">Text-to-LoRA: Instant Transformer Adaption</a>. In <em>ICML</em>, 2025.</li>
+<li>Charakorn, R., Cetin, E., Uesaka, S., and Lange, R. T. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2602.15902">Doc-to-LoRA: Learning to Instantly Internalize Contexts</a>. arXiv:2602.15902, 2026.</li>
+<li>Chollet, F. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1911.01547">On the Measure of Intelligence</a>. arXiv:1911.01547, 2019.</li>
+<li>Cunningham, H., Ewart, A., Riggs, L., Huben, R., and Sharkey, L. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2309.08600">Sparse Autoencoders Find Highly Interpretable Features in Language Models</a>. arXiv:2309.08600, 2023.</li>
+<li>de Moura, L. and Ullrich, S. <a target="_blank" rel="noopener noreferrer" href="https://doi.org/10.1007/978-3-030-79876-5_37">The Lean 4 Theorem Prover and Programming Language</a>. In <em>CADE</em>, 2021.</li>
+<li>Dunefsky, J., Chlenski, P., and Nanda, N. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.neurips.cc/paper_files/paper/2024/hash/2b8f4db0464cc5b6e9d5e6bea4b9f308-Abstract-Conference.html">Transcoders Find Interpretable LLM Feature Circuits</a>. In <em>NeurIPS</em>, 2024.</li>
+<li>Dziri, N. et al. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2305.18654">Faith and Fate: Limits of Transformers on Compositionality</a>. In <em>NeurIPS</em>, 2023.</li>
+<li>Ha, D., Dai, A. M., and Le, Q. V. <a target="_blank" rel="noopener noreferrer" href="https://openreview.net/forum?id=rkpACe1lx">HyperNetworks</a>. In <em>ICLR</em>, 2017.</li>
+<li>Han, X., Wang, Z., Zhao, B., Zhang, B., Li, J., Borth, D., Yu, R., Maron, H., Ye, Y., Yin, L., and Neri, F. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2603.10090">A survey of weight space learning: Understanding, representation, and generation</a>. arXiv:2603.10090, 2026.</li>
+<li>Hao, Y., Xu, M., Ye, C., Qin, J., Lu, S., Qin, Y., and Han, X. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2512.08785">LoFA: Learning to Predict Personalized Priors for Fast Adaptation of Visual Generative Models</a>. In <em>CVPR</em>, 2026.</li>
+<li>Hase, P., Bansal, M., Kim, B., and Ghandeharioun, A. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2301.04213">Does Localization Inform Editing? Surprising Differences in Causality-Based Localization vs. Knowledge Editing in Language Models</a>. In <em>NeurIPS</em>, 2023.</li>
+<li>He, Y., Zhao, Z., Zhou, K., Dai, B., Fu, J., and Yang, Y. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2602.07080">CodeCircuit: Toward Inferring LLM-Generated Code Correctness via Attribution Graphs</a>. arXiv:2602.07080, 2026.</li>
+<li>Hodel, M. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2404.07353">Addressing the Abstraction and Reasoning Corpus via Procedural Example Generation</a>. arXiv:2404.07353, 2024. <a target="_blank" rel="noopener noreferrer" href="https://github.com/michaelhodel/re-arc">RE-ARC repository</a>.</li>
+<li>Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., and Chen, W. <a target="_blank" rel="noopener noreferrer" href="https://openreview.net/forum?id=nZeVKeeFYf9">LoRA: Low-Rank Adaptation of Large Language Models</a>. In <em>ICLR</em>, 2022.</li>
+<li>Ivison, H., Bhagia, A., Wang, Y., Hajishirzi, H., and Peters, M. E. <a target="_blank" rel="noopener noreferrer" href="https://aclanthology.org/2023.acl-long.631/">HINT: Hypernetwork Instruction Tuning for Efficient Zero- &amp; Few-Shot Generalisation</a>. In <em>ACL</em>, 2023.</li>
+<li>Keysers, D., Schärli, N., Scales, N., Buisman, H., Furrer, D., Kashubin, S., Momchev, N., Sinopalnikov, D., Stafiniak, L., Tihon, T., Tsarkov, D., Wang, X., van Zee, M., and Bousquet, O. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1912.09713">Measuring compositional generalization: A comprehensive method on realistic data</a>. In <em>ICLR</em>, 2020.</li>
+<li>Khan, A. A., Ramji, K., Naseem, T., Anwar, A., and Astudillo, R. F. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2610.01934">Learning to Predict Distributions over Weight Updates for Test-Time Adaptation</a>. arXiv:2610.01934, 2026.</li>
+<li>Kohli, H., Parthasarathy, S., Sun, H., and Yao, Y. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2604.07822">Loop, Think, &amp; Generalize: Implicit Reasoning in Recurrent-Depth Transformers</a>. In <em>COLM</em>, 2026.</li>
+<li>Lake, B. and Baroni, M. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v80/lake18a.html">Generalization without systematicity: On the compositional skills of sequence-to-sequence recurrent networks</a>. In Dy, J. and Krause, A. (eds.), <em>ICML</em>, volume 80 of <em>Proceedings of Machine Learning Research</em>, pp. 2873–2882. PMLR, 2018.</li>
+<li>Lanham, T. et al. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2307.13702">Measuring Faithfulness in Chain-of-Thought Reasoning</a>. arXiv:2307.13702, 2023.</li>
+<li>Li, Z. and Hoiem, D. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1606.09282">Learning without Forgetting</a>. In <em>ECCV</em>, 2016.</li>
+<li>Liang, J., Jin, X., and Pan, L. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2609.33144">Beyond the Training Horizon: Mechanisms and Limits of Length Generalization in Looped Transformers</a>. arXiv:2609.33144, 2026.</li>
+<li>Liu, Y., Wang, X., Mao, Y., Gelberg, Y., Maron, H., and Zhang, M. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v306/liu26ek.html">SHINE: A scalable in-context hypernetwork for mapping context to LoRA in a single pass</a>. In <em>ICML</em>, 2026.</li>
+<li>Marks, S. et al. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2403.19647">Sparse Feature Circuits: Discovering and Editing Interpretable Causal Graphs in Language Models</a>. In <em>ICLR</em>, 2025.</li>
+<li>Mehta, Y., Singh, C., Xu, W., Antonello, R. J., Flinker, A., Mesgarani, N., Bonner, M. F., Jojic, N., and Gao, J. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2611.18114">Interpretable Weight-Space Programming Builds Transparent Transformers and Brain Encoding Models (iWSP)</a>. arXiv:2611.18114, 2026.</li>
+<li>Phang, J., Mao, Y., He, P., and Chen, W. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2211.12485">HyperTuning: Toward Adapting Large Language Models without Back-propagation</a>. In <em>ICML</em>, 2023.</li>
+<li>Press, O., Zhang, M., Min, S., Schmidt, L., Smith, N. A., and Lewis, M. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2210.03350">Measuring and Narrowing the Compositionality Gap in Language Models</a>. In <em>EMNLP</em>, 2023.</li>
+<li>Saunshi, N., Dikkala, N., Li, Z., Kumar, S., and Reddi, S. J. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2502.17416">Reasoning with Latent Thoughts: On the Power of Looped Transformers</a>. In <em>ICLR</em>, 2025.</li>
+<li>Sheng, Y. and Fu, J. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/html/2607.18921v3#S3.SS1">Circuit Claims Depend on What Is Extracted and How It Is Compared</a>. arXiv:2607.18921, 2026.</li>
+<li>Sorokin, I. and Puget, J.-F. <a target="_blank" rel="noopener noreferrer" href="https://github.com/1ytic/NVARC/blob/main/nvarc_2025.pdf">NVARC Solution to ARC-AGI-2 2025</a>. Technical report, NVIDIA, 2025.</li>
+<li>Sun, Y., Wang, X., Liu, Z., Miller, J., Efros, A. A., and Hardt, M. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1909.13231">Test-Time Training with Self-Supervision for Generalization under Distribution Shifts</a>. In <em>ICML</em>, 2020.</li>
+<li>Sutton, R. S. <a target="_blank" rel="noopener noreferrer" href="https://www.cs.utexas.edu/~eunsol/courses/data/bitter_lesson.pdf">The Bitter Lesson</a>, 2019.</li>
+<li>Syed, A., Rager, C., and Conmy, A. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2310.10348">Attribution Patching Outperforms Automated Circuit Discovery</a>. In <em>BlackboxNLP</em>, 2024.</li>
+<li>Takehi, R., Teoh, J., Zhang, A., and Khattab, O. <a target="_blank" rel="noopener noreferrer" href="https://rikiyat.github.io/blog/weight-space-programming/">Sparks of Weight-Space Programming: LLMs can natively read &amp; write neural network weights</a>. Research blog, 2026.</li>
+<li>Turpin, M., Michael, J., Perez, E., and Bowman, S. R. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2305.04388">Language Models Don’t Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting</a>. In <em>NeurIPS</em>, 2023.</li>
+<li>Ustaomeroglu, M. and Qu, G. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2605.09294">Understanding, Predicting, and Steering LLM Behavior via Representational Effective Theory (RET)</a>. arXiv:2605.09294, 2026.</li>
+<li>Wang, K., Tang, D., Zhao, W., Schürholt, K., Wang, Z., and You, Y. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2501.11587">Recurrent Diffusion for Large-Scale Parameter Generation</a>. arXiv:2501.11587, 2025a.</li>
+<li>Wang, X., Hu, Y., Du, W., Cheng, R., Wang, B., and Zou, D. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v267/wang25ak.html">Towards Understanding Fine-Tuning Mechanisms of LLMs via Circuit Analysis</a>. In <em>ICML</em>, 2025b.</li>
+<li>Wu, M., Zhao, X., Wang, Z., Feng, R., Wang, Z., and Wang, K. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2603.07236">HY-WU (Part I): An Extensible Functional Neural Memory Framework and An Instantiation in Text-Guided Image Editing</a>. arXiv:2603.07236, 2026.</li>
+<li>Xu, Y., Zhao, S., Song, J., Stewart, R., and Ermon, S. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2002.10689">A Theory of Usable Information Under Computational Constraints</a>. In <em>ICLR</em>, 2020.</li>
+<li>Yang, A., Li, A., Yang, B., Zhang, B., Hui, B., Zheng, B., Yu, B., et al. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2505.09388">Qwen3 Technical Report</a>. arXiv:2505.09388, 2025.</li>
+<li>Yang, X., Li, Y., Qian, G. G., Skorokhodov, I., Ivanov, V., Vinella, A., Zhang, X., Wang, Y., Tulyakov, S., and Kag, A. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2606.13971">Prompt2Effect: Training-Free Image-to-Video Model Specialization via LoRA Generation</a>. In <em>ECCV</em>, 2026.</li>
+<li>Yousaf, A., Singh, U., Singh, J., Devanathan, A. N., Garcia, G., Shah, M., and Bedi, A. S. <a target="_blank" rel="noopener noreferrer" href="https://amrit-singh-bedi.github.io/blog-safety-alignment.html">On the Safety Implications of Weight-Space Programming for Multimodal LLMs</a>. Research blog, 2026.</li>
+<li>Yuan, L., Chen, W., Zhang, Y., Cui, G., Wang, H., You, Z., Ding, N., Liu, Z., Sun, M., and Peng, H. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2509.25123">From f(x) and g(x) to f(g(x)): LLMs Learn New Skills in RL by Composing Old Ones</a>. arXiv:2509.25123, 2025.</li>
+<li>Zhang, C., Neubig, G., and Yue, X. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2512.07783">On the Interplay of Pre-Training, Mid-Training, and RL on Reasoning Language Models</a>. arXiv:2512.07783, 2025.</li>
+<li>Zhang, M. <a target="_blank" rel="noopener noreferrer" href="https://elsewhere.news/en/5ycapital/astra5y-view">5Y View</a>, n.d. On hypernetwork updates and knowledge internalization (<a target="_blank" rel="noopener noreferrer" href="https://mp.weixin.qq.com/s/Idwm4ab-leLJc5sWHIijEQ">original WeChat post</a>).</li>
+<li>Zhao, Z., Koishekenov, Y., Yang, X., Murray, N., and Cancedda, N. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/c7b5a35ea98b62512a869c19ea7b03cb-Abstract-Conference.html">Verifying Chain-of-Thought Reasoning via Its Computational Graph (CRV)</a>. In <em>ICLR</em>, 2026. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2510.09312">2025 preprint</a>.</li>
+<li>Zhou, X., Knyazev, B., Jolicoeur-Martineau, A., and Fu, J. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2405.16287">LoGAH: Predicting 774-Million-Parameter Transformers using Graph HyperNetworks with 1/100 Parameters</a>. arXiv:2405.16287, 2024.</li>
+<li>Zhou, Y., Wang, Y., Yin, X., Zhou, S., and Zhang, A. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/7644353d580a9e027e0069d6480d971b-Abstract-Conference.html">The Geometry of Reasoning: Flowing Logics in Representation Space</a>. In <em>ICLR</em>, 2026.</li>
+<li>Zhu, R.-J. et al. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2510.25741">Scaling Latent Reasoning via Looped Language Models (Ouro)</a>. arXiv:2510.25741, 2025.</li>
+</ul></section>
+<section id="appendix" class="article-section filled-section" aria-label="Appendices"><div class="section-heading"><h2>Appendices</h2></div><h3 id="appendix-A">A. Key terms and definitions</h3>
+<p>This table collects the core terms used throughout the paper, their definitions in our setting, and where each concept is introduced or cited.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Term</th>
+<th scope="col">Definition</th>
+<th scope="col">Role in this paper &amp; reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Circuit-HyperNet (C-HyperNet)</strong></td>
+<td>The two-pass adaptation framework introduced here: extracts an attribution summary from the base model’s first attempt and uses a hypernetwork to generate a temporary per-query LoRA for its second attempt.</td>
+<td>Proposed method evaluated across Lean, ARC-AGI-1, and base-model node localization; Abstract, Sections 1–7</td>
+</tr>
+<tr>
+<td><strong>Base model (<code>Base</code> in figures)</strong></td>
+<td>The frozen target language model whose stored weights remain unchanged while per-query adaptation updates are applied at inference time.</td>
+<td>Frozen backbone adapted per query (atomic-SFT Lean model; RE-ARC Qwen3-4B on ARC-AGI-1); Sections 1–3</td>
+</tr>
+<tr>
+<td><strong>Circuit (local attribution graph)</strong></td>
+<td>A pruned local computational graph extracted from the base model’s initial attempt on a problem, whose nodes represent sparse features, tokens, and logits, and whose edges estimate direct feature-to-feature influence via local derivatives.</td>
+<td>Captures the base model’s internal computation on the current query; <a target="_blank" rel="noopener noreferrer" href="https://transformer-circuits.pub/2025/attribution-graphs/methods.html">Ameisen et al., 2025</a>; Section 2.1</td>
+</tr>
+<tr>
+<td><strong>Circuit vector</strong></td>
+<td>A fixed-length summary vector computed from a problem’s local attribution graph, aggregating statistics of feature activations, edge effects, and graph structure.</td>
+<td>Internal-computation summary fed into HyperNet (397 dimensions in Lean; 59 dimensions in ARC-AGI-1); <a target="_blank" rel="noopener noreferrer" href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/c7b5a35ea98b62512a869c19ea7b03cb-Abstract-Conference.html">Zhao et al., 2026</a>; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2602.07080">He et al., 2026</a>; Section 2.1</td>
+</tr>
+<tr>
+<td><strong>HyperNet (hypernetwork)</strong></td>
+<td>A small auxiliary neural network that outputs adaptation parameters for another target model in a single forward pass.</td>
+<td>Reads <code>(query, circuit)</code> and generates per-query LoRA weights for the base model; <a target="_blank" rel="noopener noreferrer" href="https://openreview.net/forum?id=rkpACe1lx">Ha et al., 2017</a>; Sections 1, 2.2</td>
+</tr>
+<tr>
+<td><strong>LoRA (Low-Rank Adaptation)</strong></td>
+<td>A parameter-efficient adaptation format that parameterizes a weight update as a scaled low-rank product of two small matrices, A and B, added to frozen linear layers.</td>
+<td>Per-query weight update generated by HyperNet for direct inference and TTFT warm start; <a target="_blank" rel="noopener noreferrer" href="https://openreview.net/forum?id=nZeVKeeFYf9">Hu et al., 2022</a>; Sections 2.2, 3.5</td>
+</tr>
+<tr>
+<td><strong>Transcoder</strong></td>
+<td>A pretrained sparse dictionary module that approximates an MLP layer’s input-to-output mapping as sparse feature contributions plus a reconstruction residual.</td>
+<td>Decomposes the base model’s feed-forward layers into sparse feature nodes for circuit extraction and node localization; <a target="_blank" rel="noopener noreferrer" href="https://proceedings.neurips.cc/paper_files/paper/2024/hash/2b8f4db0464cc5b6e9d5e6bea4b9f308-Abstract-Conference.html">Dunefsky et al., 2024</a>; Sections 2.1, 5.1</td>
+</tr>
+<tr>
+<td><strong>SAE (Sparse Autoencoder)</strong></td>
+<td>A sparse dictionary autoencoder trained to decompose a model’s intermediate activations into more interpretable features.</td>
+<td>Decomposes HyperNet’s intermediate activations into candidate nodes for compositional ablations and task readouts; <a target="_blank" rel="noopener noreferrer" href="https://transformer-circuits.pub/2023/monosemantic-features/">Bricken et al., 2023</a>; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2309.08600">Cunningham et al., 2023</a>; Sections 4.3 and 5.1</td>
+</tr>
+<tr>
+<td><strong>Compositional OOD</strong></td>
+<td>Generalization to problems that combine familiar atomic operations in a task family held out from supervised adaptation.</td>
+<td>Evaluated in Lean both after atomic training alone and after compositional training with one family held out at a time. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2210.03350">Press et al., 2023</a>; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2305.18654">Dziri et al., 2023</a>; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2509.25123">Yuan et al., 2025</a>; Abstract, Sections 1, 3.3–3.4</td>
+</tr>
+<tr>
+<td><strong>TTFT (Test-Time Fine-Tuning)</strong></td>
+<td>Updating a model’s adaptation parameters at inference time using the few input–output demonstration examples provided with a single test problem.</td>
+<td>ARC-AGI-1 evaluation regime where HyperNet-generated LoRA serves as a warm-start initialization; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1909.13231">Sun et al., 2020</a>; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2411.07279">Akyürek et al., 2025</a>; Section 3.5</td>
+</tr>
+<tr>
+<td><strong>Functional selectivity</strong></td>
+<td>The extent to which ablating a feature group affects a target task relative to other tasks.</td>
+<td>Measured by a difference in relative accuracy drops for HyperNet features (Section 4.3) and a ratio for base-model features (Section 5.2).</td>
+</tr>
+<tr>
+<td><strong>Weight-Space Programming (WSP / iWSP)</strong></td>
+<td>Paradigms in which a language model directly inspects, edits, or constructs neural network weights to repair specific failures or build interpretable networks.</td>
+<td>Related weight-editing and weight-synthesis paradigms contrasted with C-HyperNet’s learned rules for temporary per-query updates; <a target="_blank" rel="noopener noreferrer" href="https://rikiyat.github.io/blog/weight-space-programming/">Takehi et al., 2026</a>; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2611.18114">Mehta et al., 2026</a>; Sections 1, 6.2</td>
+</tr>
+<tr>
+<td><strong>Looped Transformer (recurrent-depth Transformer)</strong></td>
+<td>An architecture that repeatedly feeds the hidden state output by a shared Transformer block back into subsequent iterations under fixed weights to carry intermediate computation forward in activation space.</td>
+<td>Related internal-computation paradigm contrasted with output-anchored attribution and per-query weight adaptation; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2502.17416">Saunshi et al., 2025</a>; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2604.07822">Kohli et al., 2026</a>; <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2609.33144">Liang et al., 2026</a>; Section 6.4</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Generator features and base-model features.</strong> A generator feature is a component of an SAE decomposition of a HyperNet state. Removing its contribution changes the LoRA sent to the base model. A base-model feature is identified by a layer and a feature index in an MLP transcoder. In Section 5, we remove it from the circuit to measure the response in C-HyperNet. We test selected groups by ablating them in the original base model without LoRA.</p>
+<h3 id="appendix-B">B. Implementation and descriptor coordinates</h3>
+<p><strong>Lean base model.</strong> We train the base model on the four atomic tasks. The decoder-only Transformer has 414,899,712 parameters, eight layers of width 2,048, 128 attention heads per layer, and GELU feed-forward layers of width 8,192.</p>
+<p><strong>Training, Validation, and Test Data.</strong> For the atomic-stage HyperNets, checkpoint selection uses 50 validation problems from each of the four atomic families. Each composition fold draws on 1.2 million training problems from four composition families. For all five methods in Table 3, atomic replay accounts for 25% of each training batch. We select fold checkpoints by first-tactic accuracy on the same 500 validation problems per seen family (2,000 per fold). The Query-only folds share an atomically trained starting model. We tune learning rates by fold. Each suite contains 2,000 atomic and 2,500 composition problems. For each seed, the two suites together contain 4,000 atomic and 5,000 composition problems. We use the same composition problems for both zero-shot and five-fold evaluation. In the latter, each problem is evaluated in the fold that held out its family (Appendix E).</p>
+<p><strong>Circuit extraction and preprocessing.</strong> For Lean, we compute local attributions by replaying the forward pass with attention patterns and normalization scales held fixed during differentiation. The 397-dimensional vector contains 30 global statistics, 112 layerwise node statistics, 162 typed layer-flow statistics, 51 topology statistics, and 42 relative-position statistics. These summaries describe retained activity, influence, and connectivity; they do not preserve every feature identity or edge.</p>
+<p>For a fixed set <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>J</mi><annotation encoding="application/x-tex">J</annotation></semantics></math> of nonnegative coordinates specified by the feature schema, preprocessing is</p>
+<div class="equation" id="eq-12"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>c</mi><msub><mo stretchy="false" form="postfix">)</mo><mi>j</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">{</mo><mtable><mtr><mtd columnalign="left" style="text-align: left"><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>+</mo><msub><mi>c</mi><mi>j</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><mi>j</mi><mo>∈</mo><mi>J</mi><mo>,</mo></mtd></mtr><mtr><mtd columnalign="left" style="text-align: left"><msub><mi>c</mi><mi>j</mi></msub><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><mi>j</mi><mo>∉</mo><mi>J</mi><mi>.</mi></mtd></mtr></mtable></mrow></mrow><annotation encoding="application/x-tex">
+T(c)_j=\begin{cases}\log(1+c_j),&amp;j\in J,\\c_j,&amp;j\notin J.\end{cases}
+</annotation></semantics></math><span class="eq-number">(12)</span></div>
+<p>This compresses the numerical range of large counts and magnitudes. It does not fit means or variances. We fix the base model, extractor, and preprocessing rule when caching vectors. During composition training, we reuse the atomic cache for replay and load composition vectors from a separate cache.</p>
+<p><strong>HyperNet and adapter layout.</strong> The query encoder has two Transformer blocks with width 1024 and a final RMSNorm. We add a learned query type embedding to each token before the first block. The circuit encoder uses a <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>397</mn><mo>→</mo><mn>2048</mn><mo>→</mo><mn>1024</mn></mrow><annotation encoding="application/x-tex">397\rightarrow2048\rightarrow1024</annotation></semantics></math> MLP with SiLU, and adds a learned circuit type embedding to its output. In Equation 6, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>E</mi><mi>q</mi></msub><annotation encoding="application/x-tex">E_q</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>E</mi><mi>c</mi></msub><annotation encoding="application/x-tex">E_c</annotation></semantics></math> include these type embeddings. The circuit token is placed after the valid query tokens, and padding positions are masked in cross-attention.</p>
+<figure class="story-figure" id="figure-architecture">
+  <div class="figure-toolbar"><span>Figure B.1</span><button class="figure-open" type="button" aria-haspopup="dialog">Expand figure <span aria-hidden="true">↗</span></button></div>
+  <a class="figure-fallback" href="assets/hypernet_architecture.png" target="_blank" rel="noopener" aria-label="Open the figure at full size"><img src="assets/hypernet_architecture.png" width="3389" height="1509" alt="HyperNet architecture for Lean" decoding="async"></a>
+  <figcaption><p><em>Figure B.1. HyperNet for Lean. Each learned parameter token corresponds to a layer and a slot. The two highlighted slices illustrate self-attention across layers and within a layer. In cross-attention, parameter tokens supply the queries, while the query and circuit tokens supply the keys and values. The output heads produce the LoRA factors.</em></p></figcaption>
+</figure><p>The generator has 12 blocks of width 1024. Each block applies self-attention across base-model layers, self-attention across parameter slots within each layer, cross-attention to the condition sequence, and a feed-forward network, with pre-normalization and residual connections. Its 34 parameter slots per base-model layer give 272 tokens in total. Output heads project and reshape their states into module-specific factors.</p>
+<p>We use <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">r=4</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>8</mn></mrow><annotation encoding="application/x-tex">\alpha=8</annotation></semantics></math> for four target projections in each of eight base-model layers: the joint attention input projection, the attention output projection, and two feed-forward projections. This gives 32 effective update matrices. For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>m</mi></msub><mo>∈</mo><msup><mi>ℝ</mi><mrow><msub><mi>d</mi><mrow><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">t</mi></mrow><mo>,</mo><mi>m</mi></mrow></msub><mo>×</mo><msub><mi>d</mi><mrow><mrow><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi></mrow><mo>,</mo><mi>m</mi></mrow></msub></mrow></msup></mrow><annotation encoding="application/x-tex">W_m\in\mathbb R^{d_{\mathrm{out},m}\times d_{\mathrm{in},m}}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mi>m</mi></msub><mo>∈</mo><msup><mi>ℝ</mi><mrow><mi>r</mi><mo>×</mo><msub><mi>d</mi><mrow><mrow><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi></mrow><mo>,</mo><mi>m</mi></mrow></msub></mrow></msup></mrow><annotation encoding="application/x-tex">A_m\in\mathbb R^{r\times d_{\mathrm{in},m}}</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>m</mi></msub><mo>∈</mo><msup><mi>ℝ</mi><mrow><msub><mi>d</mi><mrow><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">t</mi></mrow><mo>,</mo><mi>m</mi></mrow></msub><mo>×</mo><mi>r</mi></mrow></msup></mrow><annotation encoding="application/x-tex">B_m\in\mathbb R^{d_{\mathrm{out},m}\times r}</annotation></semantics></math>. With frozen bias <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>b</mi><mi>m</mi></msub><annotation encoding="application/x-tex">b_m</annotation></semantics></math>, the adapted linear operation is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>W</mi><mi>m</mi></msub><mo>+</mo><mi mathvariant="normal">Δ</mi><msub><mi>W</mi><mi>m</mi></msub><mo stretchy="false" form="postfix">)</mo><mi>h</mi><mo>+</mo><msub><mi>b</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">(W_m+\Delta W_m)h+b_m</annotation></semantics></math>. Reciprocal rescaling of the factors leaves <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>m</mi></msub><msub><mi>A</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">B_mA_m</annotation></semantics></math> unchanged, so update regularization and subsequent analysis use <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><msub><mi>W</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">\Delta W_m</annotation></semantics></math>.</p>
+<p><strong>Initialization and inference settings.</strong> The output projection for the <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math> factors is initialized to zero, giving a zero initial update. During atomic training of C-HyperNet, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math> increases linearly from zero to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>g</mi><mi mathvariant="normal">max</mi></msub><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">g_{\max}=0.5</annotation></semantics></math> over the first 20% of scheduled training steps. Each composition fold loads the atomic HyperNet, uses a fresh optimizer, and fixes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math> at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>g</mi><mi mathvariant="normal">max</mi></msub><annotation encoding="application/x-tex">g_{\max}</annotation></semantics></math>. Both inference passes use greedy decoding in the Lean experiments. The first response is not appended to the second-pass prompt, and the adapted response is not used for another circuit-extraction cycle. Attribution derivatives are used to construct the graph, not to optimize parameters for the test query.</p>
+<p><strong>ARC-AGI-1 direct inference (Table 4).</strong> Both generators map prompt hidden states to rank-16 LoRA updates. C-HyperNet also uses a 59-dimensional circuit vector. We use constrained greedy decoding on 16 transformed views and the original input. We invert the transformations and select the two most frequent predicted grids across the 16 transformed views. We average exact@2 over inputs within each task, then over tasks.</p>
+<p><strong>ARC-AGI-1 TTFT (Table 4).</strong> For each task, we fine-tune a rank-256 rsLoRA adapter on 128 augmented examples. Query-only and C-HyperNet initialize the adapter with a rank-16 update generated from the first test input. We explored several learning rates for C-HyperNet initialization on the public validation set.</p>
+<h4>Local attribution on Lean</h4>
+<p>For an edge <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi><mo>→</mo><mi>j</mi></mrow><annotation encoding="application/x-tex">i\to j</annotation></semantics></math>, the source <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>z</mi><mi>i</mi></msub><annotation encoding="application/x-tex">z_i</annotation></semantics></math> is a feature activation, a token embedding, or a scalar gate set to one that multiplies a reconstruction residual. The target <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>t</mi><mi>j</mi></msub><annotation encoding="application/x-tex">t_j</annotation></semantics></math> is a downstream feature activation or the response score <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>s</mi><mi>θ</mi></msub><annotation encoding="application/x-tex">s_\theta</annotation></semantics></math> in Equation (4). We estimate the signed direct contribution of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math> to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math> as</p>
+<div class="equation" id="eq-13"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mrow><mi>i</mi><mo>→</mo><mi>j</mi></mrow></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">⟨</mo><msub><mi>z</mi><mi>i</mi></msub><mo>,</mo><msubsup><mi>∇</mi><msub><mi>z</mi><mi>i</mi></msub><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi></mrow></msubsup><msub><mi>t</mi><mi>j</mi></msub><mo stretchy="true" form="postfix">⟩</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">
+d_{i\to j}=\left\langle z_i,\nabla_{z_i}^{\mathrm{local}}t_j\right\rangle .
+</annotation></semantics></math><span class="eq-number">(13)</span></div>
+<p>For a scalar activation <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>a</mi><mi>i</mi></msub><annotation encoding="application/x-tex">a_i</annotation></semantics></math>, this gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>a</mi><mi>i</mi></msub><mspace width="0.167em"></mspace><mi>∂</mi><msub><mi>t</mi><mi>j</mi></msub><mi>/</mi><mi>∂</mi><msub><mi>a</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">a_i\,\partial t_j/\partial a_i</annotation></semantics></math>. To compute the local derivative, we treat feature activations as independent sources when replaying the forward pass (<a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2310.10348">Syed et al., 2024</a>, <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2403.19647">Marks et al., 2025</a>, <a target="_blank" rel="noopener noreferrer" href="https://transformer-circuits.pub/2025/attribution-graphs/methods.html">Ameisen et al., 2025</a>).</p>
+<p>After node selection, we assign unit mass to the response score and propagate it backward. Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ρ</mi><mi>j</mi></msub><annotation encoding="application/x-tex">\rho_j</annotation></semantics></math> denote the mass accumulated at node <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math> in this step. We distribute it over the incoming edges of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math> in proportion to the magnitudes of their direct contributions, giving the nonnegative influence</p>
+<div class="equation" id="eq-14"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>I</mi><mrow><mi>i</mi><mo>→</mo><mi>j</mi></mrow></msub><mo>=</mo><msub><mi>ρ</mi><mi>j</mi></msub><mspace width="0.167em"></mspace><mfrac><mrow><mo stretchy="false" form="prefix">|</mo><msub><mi>d</mi><mrow><mi>i</mi><mo>→</mo><mi>j</mi></mrow></msub><mo stretchy="false" form="prefix">|</mo></mrow><mrow><mrow><mi mathvariant="normal">max</mi><mo>&#8289;</mo></mrow><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>10</mn></mrow></msup><mo>,</mo><munder><mo>∑</mo><mrow><mi>k</mi><mo>→</mo><mi>j</mi></mrow></munder><mo stretchy="false" form="prefix">|</mo><msub><mi>d</mi><mrow><mi>k</mi><mo>→</mo><mi>j</mi></mrow></msub><mo stretchy="false" form="prefix">|</mo><mo stretchy="true" form="postfix">)</mo></mrow></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+I_{i\to j}=\rho_j\, \frac{|d_{i\to j}|}{\max\!\left(10^{-10},\sum_{k\to j}|d_{k\to j}|\right)} .
+</annotation></semantics></math><span class="eq-number">(14)</span></div>
+<p>We prune edges by cumulative influence and retain both <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mrow><mi>i</mi><mo>→</mo><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">d_{i\to j}</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>I</mi><mrow><mi>i</mi><mo>→</mo><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">I_{i\to j}</annotation></semantics></math> for each surviving edge. An edge can therefore have high influence even when its signed contribution is negative.</p>
+<h4>Circuit descriptor coordinates</h4>
+<p>Coordinates are numbered from one. Each range follows the order in which the extractor writes the statistics. In Lean, error nodes represent transcoder reconstruction residuals and the root is the response endpoint.</p>
+<p><strong>Lean 1–30. Global statistics.</strong> For features, record their count, then the sum, median, 90th percentile and maximum of their activations and of their influences. For error nodes, token nodes and edges in turn, record the count and those four statistics of influence. For signed edge effects, record the sums of positive effects and negative magnitudes, the fraction of edges with positive effect, the maximum positive effect and the maximum negative magnitude. The final coordinate is root influence.</p>
+<p><strong>Lean 31–142. Nodes by layer.</strong> For each of eight layers in order, record its shares of feature count, activation and influence, then the median, 90th percentile and maximum of feature activation and of feature influence. For error nodes, record the layer’s shares of count and influence, then the median, 90th percentile and maximum of influence. Each share uses the corresponding graph total.</p>
+<p><strong>Lean 143–304. Flow by route.</strong> Sources are ordered as tokens, features by layer, then errors by layer. The first destination for each source type is the root. Token sources can also reach any feature layer, and feature or error sources can reach later feature layers, in increasing order. For each of these 81 routes, record its share of total edge influence and its sum of signed edge effects divided by the sum of their absolute values on that route.</p>
+<p><strong>Lean 305–355. Topology.</strong> For tokens, features and errors, record the fractions whose shortest directed distance to the root is 1, 2, 3, 4, at least 5, or infinite. Record the median, 90th percentile and maximum for token outdegree, feature indegree, feature outdegree and error outdegree, then root indegree. Next are the fractions of features with zero indegree, zero outdegree, outdegree above one and indegree above one, followed by the fractions of tokens and errors with outdegree above one. Record the number of weakly connected components and the longest directed path to the root. Finally, count two-edge paths and then three-edge paths by node type. For each length, the start type is token, feature or error, each internal node is a feature, and the end type is feature or root. Divide each of the six counts by the total for that length.</p>
+<p><strong>Lean 356–397. Position.</strong> Split the prompt and the generated prefix separately into early, middle and late thirds. For each third, record the shares of the region’s token count and influence, feature count, activation and influence, and error count and influence. Empty groups and fractions with zero denominators contribute zero throughout the Lean descriptor.</p>
+<p><strong>ARC 1–11. Nodes and generated outputs.</strong> In order, record the total active feature count, retained feature and error counts, mean probability and mean predictive entropy over generated target tokens, mean cumulative score over all nodes, and the sum and mean of cumulative error-node scores. Coordinates 9–11 are the mean, maximum and sample standard deviation of retained feature activations.</p>
+<p><strong>ARC 12–50. Layers and edges.</strong> Coordinates 12–47 give the retained feature count in each of the 36 layers in order. Coordinates 48–50 give the sum, mean and population standard deviation of signed edge effects. Effects on edges entering the root are divided by the number of target tokens before computing these statistics.</p>
+<p><strong>ARC 51–59. Topology.</strong> Record the edge count, directed density, number of weakly connected components, mean and maximum normalized degree centrality, mean and maximum weighted betweenness centrality, mean finite directed shortest-path cost between distinct nodes, and minimum token-to-root cost. Edge costs for betweenness and paths are <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">max</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>q</mi><mo>,</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>12</mn></mrow></msup><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">-\log(\max(q,10^{-12}))</annotation></semantics></math>, where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>q</mi><annotation encoding="application/x-tex">q</annotation></semantics></math> is the absolute edge effect divided by the total absolute effect entering its destination, using the same root adjustment as above.</p>
+<h3 id="appendix-C">C. Loss definitions</h3>
+<p><strong>Supervised objective.</strong> Both training stages use the core loss in Equation (10). Stage 2 adds distillation as in Equation (11). For example <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>, let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>z</mi><mi>i</mi></msub><mo>=</mo><mo stretchy="false" form="prefix">[</mo><msub><mi>x</mi><mi>i</mi></msub><mo>;</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">z_i=[x_i;y_i]</annotation></semantics></math> be the complete training sequence and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>S</mi><mi>i</mi></msub><annotation encoding="application/x-tex">S_i</annotation></semantics></math> its nonpadding next-token target positions. HyperNet generates the adapter from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mi>i</mi></msub><annotation encoding="application/x-tex">x_i</annotation></semantics></math> and its cached circuit vector alone. Define</p>
+<div class="equation" id="eq-15"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℓ</mi><mrow><mi>i</mi><mi>t</mi></mrow></msub><mo>=</mo><mi>−</mi><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><msub><mi>p</mi><mrow><mi>θ</mi><mo>;</mo><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>z</mi><mrow><mi>i</mi><mi>t</mi></mrow></msub><mo>∣</mo><msub><mi>z</mi><mrow><mi>i</mi><mo>,</mo><mo>&lt;</mo><mi>t</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="2.0em"></mspace><msub><mover><mi>ℓ</mi><mo accent="true">‾</mo></mover><mi>i</mi></msub><mo>=</mo><mfrac><mn>1</mn><mrow><mo stretchy="false" form="prefix">|</mo><msub><mi>S</mi><mi>i</mi></msub><mo stretchy="false" form="prefix">|</mo></mrow></mfrac><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><msub><mi>S</mi><mi>i</mi></msub></mrow></munder><msub><mi>ℓ</mi><mrow><mi>i</mi><mi>t</mi></mrow></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\ell_{it} =-\log p_{\theta;\Delta(x_i)}(z_{it}\mid z_{i,&lt;t}), \qquad \bar\ell_i=\frac{1}{|S_i|}\sum_{t\in S_i}\ell_{it}.
+</annotation></semantics></math><span class="eq-number">(15)</span></div>
+<p>For a batch of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math> examples, the supervised loss is</p>
+<div class="equation" id="eq-16"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">E</mi></mrow></msub><mo>=</mo><mfrac><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><msub><mi>S</mi><mi>i</mi></msub></mrow></munder><msub><mi>ℓ</mi><mrow><mi>i</mi><mi>t</mi></mrow></msub></mrow><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mo stretchy="false" form="prefix">|</mo><msub><mi>S</mi><mi>i</mi></msub><mo stretchy="false" form="prefix">|</mo></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\mathcal L_{\mathrm{CE}} =\frac{\sum_{i=1}^{N}\sum_{t\in S_i}\ell_{it}} {\sum_{i=1}^{N}|S_i|}.
+</annotation></semantics></math><span class="eq-number">(16)</span></div>
+<p>Both the atomic and composition stages supervise query and response positions. This full-sequence objective differs from the response-only distillation term defined below.</p>
+<p><strong>Regularizers.</strong> Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mover><mi>ℓ</mi><mo accent="true">‾</mo></mover><mi>i</mi><mrow><mspace width="0.167em"></mspace><mn>0</mn></mrow></msubsup><annotation encoding="application/x-tex">\bar\ell_i^{\,0}</annotation></semantics></math> be the frozen base model’s mean loss on the same positions. We use a per-example degradation penalty and an effective-update penalty:</p>
+<div class="equation" id="eq-17"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">s</mi></mrow></msub><mo>=</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">[</mo><msub><mover><mi>ℓ</mi><mo accent="true">‾</mo></mover><mi>i</mi></msub><mo>−</mo><msubsup><mover><mi>ℓ</mi><mo accent="true">‾</mo></mover><mi>i</mi><mrow><mspace width="0.167em"></mspace><mn>0</mn></mrow></msubsup><msub><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">]</mo><mo>+</mo></msub><mo>,</mo></mrow><annotation encoding="application/x-tex">
+\mathcal L_{\mathrm{pres}} =\frac{1}{N}\sum_{i=1}^{N} \big[\bar\ell_i-\bar\ell_i^{\,0}\big]_+,
+</annotation></semantics></math><span class="eq-number">(17)</span></div>
+<div class="equation" id="eq-18"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℒ</mi><mi mathvariant="normal">Δ</mi></msub><mo>=</mo><mfrac><mn>1</mn><mrow><mi>N</mi><mo stretchy="false" form="prefix">|</mo><mi>ℐ</mi><mo stretchy="false" form="prefix">|</mo></mrow></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><munder><mo>∑</mo><mrow><mi>m</mi><mo>∈</mo><mi>ℐ</mi></mrow></munder><mfrac><mrow><mo stretchy="false" form="postfix">∥</mo><mi mathvariant="normal">Δ</mi><msub><mi>W</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">)</mo><msubsup><mo stretchy="false" form="postfix">∥</mo><mi>F</mi><mn>2</mn></msubsup></mrow><mrow><msub><mi>d</mi><mrow><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">t</mi></mrow><mo>,</mo><mi>m</mi></mrow></msub><msub><mi>d</mi><mrow><mrow><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi></mrow><mo>,</mo><mi>m</mi></mrow></msub></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\mathcal L_{\Delta} =\frac{1}{N|\mathcal I|} \sum_{i=1}^{N}\sum_{m\in\mathcal I} \frac{\|\Delta W_m(x_i)\|_F^2} {d_{\mathrm{out},m}d_{\mathrm{in},m}}.
+</annotation></semantics></math><span class="eq-number">(18)</span></div>
+<p>Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>u</mi><msub><mo stretchy="false" form="postfix">]</mo><mo>+</mo></msub><mo>=</mo><mrow><mi mathvariant="normal">max</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>u</mi><mo>,</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">[u]_+=\max(u,0)</annotation></semantics></math>. Taking the positive part before averaging prevents loss reductions on some examples from offsetting loss increases on others. The update penalty averages the mean squared effective update over modules and examples, including the current gate and LoRA scale. It is invariant to reciprocal rescaling of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>A</mi><mi>m</mi></msub><annotation encoding="application/x-tex">A_m</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>B</mi><mi>m</mi></msub><annotation encoding="application/x-tex">B_m</annotation></semantics></math>.</p>
+<p><strong>Atomic response distillation.</strong> Each composition batch includes atomic replay examples. For each replayed example, the frozen Stage 1 HyperNet and the trainable Stage 2 HyperNet generate separate adapters from the same query and cached circuit vector. Applying these adapters separately to the same frozen base model with the same teacher-forced prefix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>z</mi><mrow><mi>i</mi><mo>,</mo><mo>&lt;</mo><mi>t</mi></mrow></msub><annotation encoding="application/x-tex">z_{i,&lt;t}</annotation></semantics></math> yields the teacher and student distributions, respectively. Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ℬ</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi></mrow></msub><annotation encoding="application/x-tex">\mathcal B_{\mathrm{at}}</annotation></semantics></math> index the atomic examples in a batch, and let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>R</mi><mi>i</mi></msub><annotation encoding="application/x-tex">R_i</annotation></semantics></math> contain their response target positions after excluding padding and special tokens. With temperature <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>, the distillation loss is</p>
+<div class="equation" id="eq-19"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">K</mi><mi mathvariant="normal">D</mi></mrow></msub><mo>=</mo><mfrac><msup><mi>τ</mi><mn>2</mn></msup><mrow><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><msub><mi>ℬ</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi></mrow></msub></mrow></munder><mo stretchy="false" form="prefix">|</mo><msub><mi>R</mi><mi>i</mi></msub><mo stretchy="false" form="prefix">|</mo></mrow></mfrac><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><msub><mi>ℬ</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi></mrow></msub></mrow></munder><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><msub><mi>R</mi><mi>i</mi></msub></mrow></munder><msub><mi>D</mi><mrow><mi mathvariant="normal">K</mi><mi mathvariant="normal">L</mi></mrow></msub><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msubsup><mi>p</mi><mrow><mi>i</mi><mi>t</mi></mrow><mrow><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">h</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">r</mi></mrow><mo>,</mo><mi>τ</mi></mrow></msubsup><mspace width="0.167em"></mspace><mo stretchy="false" form="postfix">‖</mo><mspace width="0.167em"></mspace><msubsup><mi>p</mi><mrow><mi>i</mi><mi>t</mi></mrow><mrow><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">d</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi></mrow><mo>,</mo><mi>τ</mi></mrow></msubsup><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\mathcal L_{\mathrm{KD}} =\frac{\tau^2}{\sum_{i\in\mathcal B_{\mathrm{at}}}|R_i|} \sum_{i\in\mathcal B_{\mathrm{at}}}\sum_{t\in R_i} D_{\mathrm{KL}}\!\left( p_{it}^{\mathrm{teacher},\tau}\,\Vert\, p_{it}^{\mathrm{student},\tau} \right).
+</annotation></semantics></math><span class="eq-number">(19)</span></div>
+<p>The distributions are defined over the full vocabulary, with logits divided by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math> before softmax. When there are no valid atomic response targets, we set <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℒ</mi><mrow><mi mathvariant="normal">K</mi><mi mathvariant="normal">D</mi></mrow></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\mathcal L_{\mathrm{KD}}=0</annotation></semantics></math>. All replay examples receive gold-label supervision regardless of the teacher’s predictions.</p>
+<p>The <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math> coefficients are nonnegative. In Stage 2, we average cross-entropy over all target tokens in the mixed batch and both regularizers over all examples. We average the distillation loss over valid response tokens in replayed atomic examples, without further scaling by the replay fraction.</p>
+<h3 id="appendix-D">D. Probes, feature ablations and targeted interventions</h3>
+<p><strong>Probe evaluation (Section 4.2).</strong> For each Suite 1 composition problem, we remove two distractor premises and their variables, keep the goal and reference proof fixed, and recompute the circuit. We exclude ID from the ranking. AND is relevant if a conjunction appears anywhere in the goal or proof. OR-L and OR-R count only when used in the reference proof. Labels ignore order and repetition. Successful decoding alone does not establish how the generator uses this information (<a target="_blank" rel="noopener noreferrer" href="https://aclanthology.org/2022.cl-1.7/">Belinkov, 2022</a>). See the <a target="_blank" rel="noopener noreferrer" href="https://github.com/Veri-Safe/circuit-hypernet/tree/main/experiments/lean/analysis/atomic_probes">probe code</a> and the <a target="_blank" rel="noopener noreferrer" href="https://github.com/Veri-Safe/circuit-hypernet/blob/main/experiments/lean/results/atomic_probes/REPORT.md">counts and protocol for Table 6</a>.</p>
+<p><strong>Feature selection and ablation.</strong> For each held-out family, we use development data to select equally sized groups of task-specific SAE features in both models. We remove the selected features’ decoded contributions at all 272 slots, retain the SAE reconstruction residual, and regenerate LoRA. We pair each ablation with an unmodified run using the same batch size.</p>
+<p id="table-10"><strong>Table 10.</strong> Correct counts over ten test suites. Each row covers 5,000 target problems, 20,000 atomic problems and 20,000 seen compositions. Changes are post-ablation minus pre-ablation accuracy in percentage points. Group sizes match across models within each target.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th colspan="3" scope="colgroup"></th>
+<th colspan="3" scope="colgroup">Correct before → after</th>
+<th colspan="3" scope="colgroup">Accuracy change (pp)</th>
+</tr>
+<tr>
+<th scope="col"><strong>Held out</strong></th>
+<th scope="col"><strong>Generator</strong></th>
+<th scope="col" style="text-align: right;"><strong>Features</strong></th>
+<th scope="col" style="text-align: right;"><strong>Target</strong></th>
+<th scope="col" style="text-align: right;"><strong>Atomic</strong></th>
+<th scope="col" style="text-align: right;"><strong>Seen</strong></th>
+<th scope="col" style="text-align: right;"><strong>Target</strong></th>
+<th scope="col" style="text-align: right;"><strong>Atomic</strong></th>
+<th scope="col" style="text-align: right;"><strong>Seen</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>And-Or</td>
+<td>C-HyperNet</td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">2118 → 767</td>
+<td style="text-align: right;">15701 → 15675</td>
+<td style="text-align: right;">17510 → 17427</td>
+<td style="text-align: right;">−27.02</td>
+<td style="text-align: right;">−0.13</td>
+<td style="text-align: right;">−0.42</td>
+</tr>
+<tr>
+<td></td>
+<td>Query-only</td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">661 → 343</td>
+<td style="text-align: right;">14264 → 13391</td>
+<td style="text-align: right;">14596 → 6745</td>
+<td style="text-align: right;">−6.36</td>
+<td style="text-align: right;">−4.37</td>
+<td style="text-align: right;">−39.26</td>
+</tr>
+<tr>
+<td>Nested OR</td>
+<td>C-HyperNet</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1223 → 827</td>
+<td style="text-align: right;">15368 → 16061</td>
+<td style="text-align: right;">16402 → 15353</td>
+<td style="text-align: right;">−7.92</td>
+<td style="text-align: right;">+3.47</td>
+<td style="text-align: right;">−5.25</td>
+</tr>
+<tr>
+<td></td>
+<td>Query-only</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1116 → 203</td>
+<td style="text-align: right;">15967 → 16661</td>
+<td style="text-align: right;">15577 → 6380</td>
+<td style="text-align: right;">−18.26</td>
+<td style="text-align: right;">+3.47</td>
+<td style="text-align: right;">−45.99</td>
+</tr>
+</tbody>
+</table></div>
+<h4>And-Or proofs before and after ablation</h4>
+<p><strong>Paired And-Or problems.</strong> We use 500 fixed triplets outside the feature search. Each triplet tests <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>∧</mo><mi>q</mi></mrow><annotation encoding="application/x-tex">p\land q</annotation></semantics></math> given <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>,</mo><mi>q</mi></mrow><annotation encoding="application/x-tex">p,q</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>∨</mo><mi>r</mi></mrow><annotation encoding="application/x-tex">p\lor r</annotation></semantics></math> given <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>∧</mo><mi>q</mi><mo stretchy="false" form="postfix">)</mo><mo>∨</mo><mi>r</mi></mrow><annotation encoding="application/x-tex">(p\land q)\lor r</annotation></semantics></math> given <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>,</mo><mi>q</mi></mrow><annotation encoding="application/x-tex">p,q</annotation></semantics></math>. An initial OR-L control supplied a proof of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>∧</mo><mi>q</mi></mrow><annotation encoding="application/x-tex">p\land q</annotation></semantics></math> and kept the nested goal. C-HyperNet solved none of those 500 controls before ablation. We replaced only that control with the atomic OR-L problem.</p>
+<p><strong>Before ablation.</strong> In a post hoc analysis, we identify 217 triplets on which both models correctly solve A and B. We compare their performance on C within this subset.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">C-HyperNet on C</th>
+<th scope="col" style="text-align: right;">Query-only correct</th>
+<th scope="col" style="text-align: right;">Query-only incorrect</th>
+<th scope="col" style="text-align: right;">Total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Correct</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">109</td>
+<td style="text-align: right;">147</td>
+</tr>
+<tr>
+<td>Incorrect</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">67</td>
+<td style="text-align: right;">70</td>
+</tr>
+<tr>
+<td>Total</td>
+<td style="text-align: right;">41</td>
+<td style="text-align: right;">176</td>
+<td style="text-align: right;">217</td>
+</tr>
+</tbody>
+</table></div>
+<p>C-HyperNet achieves 67.74% accuracy on C, compared with 18.89% for Query-only, a difference of 48.85 percentage points. Among the 112 cases where the models disagree on C, C-HyperNet succeeds in 109 and Query-only in only three.</p>
+<p><strong>After ablation.</strong> Of the 216 triplets C-HyperNet initially solved in full, 214 retained both atomic answers and 139 of these lost the nested answer. The corresponding counts for Query-only are 42, 38 and 30 (Table 8).</p>
+<p>Among the 38 triplets both models initially solved in full, both lost the nested answer in 20 cases, C-HyperNet alone in three, Query-only alone in ten and neither in five. Both retained both atomic answers on 34 triplets, including 17 of the 20 shared losses. On the original 38 triplets, the difference in nested loss rates (C-HyperNet minus Query-only) is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>18.42</mn></mrow><annotation encoding="application/x-tex">-18.42</annotation></semantics></math> percentage points. A conservative 95% interval from simultaneous exact binomial bounds on the discordant probabilities is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>−</mi><mn>44.13</mn><mo>,</mo><mn>11.40</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[-44.13,11.40]</annotation></semantics></math>.</p>
+<p><strong>All nested problems.</strong> Across all 500 triplets, correct counts for AND, OR-L and And-Or change from 400, 378 and 316 to 398, 378 and 103 for C-HyperNet, and from 381, 327 and 80 to 367, 313 and 27 for Query-only. C-HyperNet loses 217 correct And-Or answers and gains four. Query-only loses 67 and gains 14. Table 11 classifies all losses regardless of the atomic answers.</p>
+<p id="table-11"><strong>Table 11.</strong> New errors across all 500 nested And-Or problems, regardless of atomic performance. Percentages use the number of correct-to-incorrect transitions in each column. Bold marks the most frequent pattern.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Error pattern</th>
+<th scope="col" style="text-align: right;">C-HyperNet</th>
+<th scope="col" style="text-align: right;">Query-only</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wrong outer constructor, intact inner proof</td>
+<td style="text-align: right;"><strong>164 (75.58%)</strong></td>
+<td style="text-align: right;">0 (0%)</td>
+</tr>
+<tr>
+<td>Inner proof alone</td>
+<td style="text-align: right;">0 (0%)</td>
+<td style="text-align: right;">1 (1.49%)</td>
+</tr>
+<tr>
+<td>Single AND with an unmatched closing parenthesis</td>
+<td style="text-align: right;">41 (18.89%)</td>
+<td style="text-align: right;"><strong>52 (77.61%)</strong></td>
+</tr>
+<tr>
+<td>Malformed output prefix</td>
+<td style="text-align: right;">8 (3.69%)</td>
+<td style="text-align: right;">6 (8.96%)</td>
+</tr>
+<tr>
+<td>Other errors</td>
+<td style="text-align: right;">4 (1.84%)</td>
+<td style="text-align: right;">8 (11.94%)</td>
+</tr>
+<tr>
+<td>Total errors</td>
+<td style="text-align: right;">217 (100%)</td>
+<td style="text-align: right;">67 (100%)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The dominant error pattern for each model remains nearly unchanged when we remove the requirement that both atomic problems be solved correctly.</p>
+<p><strong>Classifying first tactics.</strong> We retain the original exact-match scores. A wrong outer constructor requires a name beginning with <code>And.</code> followed by the complete parenthesized reference inner term, with both arguments in order. Extra arguments may follow. A single <code>And.intro</code> with an unmatched closing parenthesis and a malformed prefix are separate error categories. In a post hoc breakdown we also count answers that contain only <code>exact</code> followed by the correct inner proof. This occurs once in Query-only across all nested problems and never in the subset in Table 8.</p>
+<h4>Selecting and testing base-model features</h4>
+<p><strong>Task readouts.</strong> For each target we seek a group of C-HyperNet features whose ablation reduces target accuracy by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>≥</mo><mn>40</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">L\geq40\%</annotation></semantics></math> with a gap <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>−</mo><mi>C</mi></mrow><annotation encoding="application/x-tex">L-C</annotation></semantics></math> of more than 10 percentage points. For OR-R, no group met both criteria. Among groups that passed the SAE fidelity check and had positive <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>−</mo><mi>C</mi></mrow><annotation encoding="application/x-tex">L-C</annotation></semantics></math>, we chose the one with the largest <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>−</mo><mi>C</mi></mrow><annotation encoding="application/x-tex">L-C</annotation></semantics></math>. The OR-R readout remains exploratory.</p>
+<p><strong>Selecting base-model groups.</strong> Direct ranks groups with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">L&gt;0</annotation></semantics></math> by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>. Joint combines base-model attribution with the new SAE readout and matches Direct’s group size. On development data, Joint prioritizes groups with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>≥</mo><mn>40</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">L\geq40\%</annotation></semantics></math> before ranking by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>. Because the selection criteria also differ, we cannot isolate the contribution of the readout.</p>
+<p><strong>Evaluation on fresh problems.</strong> For each target, we ablated the two fixed groups separately in the original base model without LoRA. Table 12 reports the counts used to compute Table 9.</p>
+<p><strong>Paired comparison.</strong> We report paired intervals for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo>=</mo><msub><mi>L</mi><mrow><mi mathvariant="normal">J</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi></mrow></msub><msub><mi>C</mi><mrow><mi mathvariant="normal">D</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">t</mi></mrow></msub><mo>−</mo><msub><mi>L</mi><mrow><mi mathvariant="normal">D</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">t</mi></mrow></msub><msub><mi>C</mi><mrow><mi mathvariant="normal">J</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">G=L_{\mathrm{Joint}}C_{\mathrm{Direct}}-L_{\mathrm{Direct}}C_{\mathrm{Joint}}</annotation></semantics></math>, using fractions for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math>. When both values of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math> are positive, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math> has the same sign as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mrow><mi mathvariant="normal">J</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi></mrow></msub><mo>−</mo><msub><mi>R</mi><mrow><mi mathvariant="normal">D</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">R_{\mathrm{Joint}}-R_{\mathrm{Direct}}</annotation></semantics></math>.</p>
+<p id="table-12"><strong>Table 12.</strong> Correct answers before and after ablation in the original base model. Each four-tuple gives the counts for AND, OR-L, OR-R, and ID, in order (100 problems per task). The last column gives the paired 95% interval for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math>.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Target</th>
+<th scope="col" style="text-align: right;">Before</th>
+<th scope="col" style="text-align: right;">Direct ablation</th>
+<th scope="col" style="text-align: right;">Joint ablation</th>
+<th scope="col" style="text-align: right;">95% interval for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AND</td>
+<td style="text-align: right;">34/34/39/65</td>
+<td style="text-align: right;">23/33/28/73</td>
+<td style="text-align: right;">22/33/28/71</td>
+<td style="text-align: right;">[−0.00061, 0.02341]</td>
+</tr>
+<tr>
+<td>OR-L</td>
+<td style="text-align: right;">35/41/36/72</td>
+<td style="text-align: right;">38/24/40/74</td>
+<td style="text-align: right;">37/23/40/74</td>
+<td style="text-align: right;">[−0.00283, 0.01444]</td>
+</tr>
+<tr>
+<td>OR-R</td>
+<td style="text-align: right;">46/31/25/68</td>
+<td style="text-align: right;">29/20/8/35</td>
+<td style="text-align: right;">48/36/12/48</td>
+<td style="text-align: right;">[−0.00383, 0.18182]</td>
+</tr>
+<tr>
+<td>ID</td>
+<td style="text-align: right;">35/38/35/72</td>
+<td style="text-align: right;">29/34/29/29</td>
+<td style="text-align: right;">34/36/29/31</td>
+<td style="text-align: right;">[−0.00103, 0.06744]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Scope.</strong> Ablation measures which features affect performance. Choosing where to edit weights is a separate question. In factual knowledge editing, <a target="_blank" rel="noopener noreferrer" href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/3927bbdcf0e8d1fa8aa23c26f358a281-Abstract-Conference.html">Hase et al. (2023)</a> found that causal tracing did not reliably predict which MLP layer would be most effective to edit.</p>
+<h3 id="appendix-E">E. Lean results across five evaluation seeds</h3>
+<p>We fix the model checkpoints and average results over two suites per evaluation seed. Each seed covers 4,000 atomic problems and 5,000 composition problems. We compute means and sample standard deviations over the five unrounded seed scores.</p>
+<p id="table-13"><strong>Table 13.</strong> First-tactic accuracy (%) for each evaluation seed, corresponding to Tables 1–3. Panels (a) and (b) report results after atomic training. Panel (c) evaluates each composition family in the fold that excluded it from training.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Method</th>
+<th scope="col" style="text-align: right;">42</th>
+<th scope="col" style="text-align: right;">193</th>
+<th scope="col" style="text-align: right;">21</th>
+<th scope="col" style="text-align: right;">83</th>
+<th scope="col" style="text-align: right;">29</th>
+<th scope="col" style="text-align: right;">Mean ± SD</th>
+</tr>
+</thead>
+<tbody>
+<tr class="panel-label">
+<td colspan="7"><em>(a) Atomic tasks after atomic training</em></td>
+</tr>
+<tr>
+<td>Base</td>
+<td style="text-align: right;">43.98</td>
+<td style="text-align: right;">46.18</td>
+<td style="text-align: right;">44.40</td>
+<td style="text-align: right;">45.20</td>
+<td style="text-align: right;">42.75</td>
+<td style="text-align: right;">44.50 ± 1.29</td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td style="text-align: right;">69.00</td>
+<td style="text-align: right;">69.85</td>
+<td style="text-align: right;">69.00</td>
+<td style="text-align: right;">68.60</td>
+<td style="text-align: right;">67.45</td>
+<td style="text-align: right;">68.78 ± 0.87</td>
+</tr>
+<tr>
+<td>Raw-weight</td>
+<td style="text-align: right;">65.25</td>
+<td style="text-align: right;">66.53</td>
+<td style="text-align: right;">64.40</td>
+<td style="text-align: right;">66.18</td>
+<td style="text-align: right;">65.73</td>
+<td style="text-align: right;">65.62 ± 0.83</td>
+</tr>
+<tr>
+<td>Hidden</td>
+<td style="text-align: right;">51.73</td>
+<td style="text-align: right;">53.18</td>
+<td style="text-align: right;">50.80</td>
+<td style="text-align: right;">52.73</td>
+<td style="text-align: right;">50.85</td>
+<td style="text-align: right;">51.86 ± 1.08</td>
+</tr>
+<tr>
+<td><strong>C-HyperNet</strong></td>
+<td style="text-align: right;">71.00</td>
+<td style="text-align: right;">72.55</td>
+<td style="text-align: right;">71.33</td>
+<td style="text-align: right;">70.78</td>
+<td style="text-align: right;">70.05</td>
+<td style="text-align: right;"><strong>71.14 ± 0.92</strong></td>
+</tr>
+<tr class="panel-label">
+<td colspan="7"><em>(b) Zero-shot transfer to compositions after atomic training</em></td>
+</tr>
+<tr>
+<td>Base</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">0.04</td>
+<td style="text-align: right;">0.02</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">0.05 ± 0.02</td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td style="text-align: right;">2.38</td>
+<td style="text-align: right;">2.46</td>
+<td style="text-align: right;">2.54</td>
+<td style="text-align: right;">2.94</td>
+<td style="text-align: right;">2.68</td>
+<td style="text-align: right;">2.60 ± 0.22</td>
+</tr>
+<tr>
+<td>Raw-weight</td>
+<td style="text-align: right;">3.46</td>
+<td style="text-align: right;">3.90</td>
+<td style="text-align: right;">3.80</td>
+<td style="text-align: right;">4.06</td>
+<td style="text-align: right;">4.36</td>
+<td style="text-align: right;">3.92 ± 0.33</td>
+</tr>
+<tr>
+<td>Hidden</td>
+<td style="text-align: right;">2.80</td>
+<td style="text-align: right;">3.26</td>
+<td style="text-align: right;">2.88</td>
+<td style="text-align: right;">3.22</td>
+<td style="text-align: right;">3.30</td>
+<td style="text-align: right;">3.09 ± 0.23</td>
+</tr>
+<tr>
+<td><strong>C-HyperNet</strong></td>
+<td style="text-align: right;">6.22</td>
+<td style="text-align: right;">6.28</td>
+<td style="text-align: right;">6.32</td>
+<td style="text-align: right;">6.46</td>
+<td style="text-align: right;">7.20</td>
+<td style="text-align: right;"><strong>6.50 ± 0.40</strong></td>
+</tr>
+<tr class="panel-label">
+<td colspan="7"><em>(c) Five-fold held-out transfer after compositional training</em></td>
+</tr>
+<tr>
+<td>Direct SFT</td>
+<td style="text-align: right;">6.36</td>
+<td style="text-align: right;">6.80</td>
+<td style="text-align: right;">7.50</td>
+<td style="text-align: right;">7.38</td>
+<td style="text-align: right;">7.66</td>
+<td style="text-align: right;">7.14 ± 0.54</td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td style="text-align: right;">7.22</td>
+<td style="text-align: right;">7.26</td>
+<td style="text-align: right;">6.70</td>
+<td style="text-align: right;">7.36</td>
+<td style="text-align: right;">7.88</td>
+<td style="text-align: right;">7.28 ± 0.42</td>
+</tr>
+<tr>
+<td>Raw-weight</td>
+<td style="text-align: right;">9.82</td>
+<td style="text-align: right;">10.56</td>
+<td style="text-align: right;">9.48</td>
+<td style="text-align: right;">10.34</td>
+<td style="text-align: right;">10.72</td>
+<td style="text-align: right;">10.18 ± 0.52</td>
+</tr>
+<tr>
+<td>Hidden</td>
+<td style="text-align: right;">9.30</td>
+<td style="text-align: right;">9.74</td>
+<td style="text-align: right;">9.50</td>
+<td style="text-align: right;">9.50</td>
+<td style="text-align: right;">10.46</td>
+<td style="text-align: right;">9.70 ± 0.45</td>
+</tr>
+<tr>
+<td><strong>C-HyperNet</strong></td>
+<td style="text-align: right;">13.18</td>
+<td style="text-align: right;">13.64</td>
+<td style="text-align: right;">12.92</td>
+<td style="text-align: right;">13.30</td>
+<td style="text-align: right;">13.90</td>
+<td style="text-align: right;"><strong>13.39 ± 0.39</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p id="table-14"><strong>Table 14.</strong> Accuracy on seen compositions and atomic tasks (%). We average over the five folds within each seed. Seen covers the four composition families used in each fold’s training. Δ is the paired change in atomic accuracy, computed before rounding.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Method</th>
+<th scope="col" style="text-align: right;">Seen</th>
+<th scope="col" style="text-align: right;">Atomic before</th>
+<th scope="col" style="text-align: right;">Atomic after</th>
+<th scope="col" style="text-align: right;">Δ (pp)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Direct SFT</td>
+<td style="text-align: right;">66.72 ± 0.75</td>
+<td style="text-align: right;">44.50 ± 1.29</td>
+<td style="text-align: right;">57.46 ± 1.08</td>
+<td style="text-align: right;">+12.96 ± 0.55</td>
+</tr>
+<tr>
+<td>Query-only</td>
+<td style="text-align: right;">71.81 ± 0.29</td>
+<td style="text-align: right;">68.78 ± 0.87</td>
+<td style="text-align: right;">79.16 ± 0.70</td>
+<td style="text-align: right;">+10.38 ± 0.35</td>
+</tr>
+<tr>
+<td>Raw-weight</td>
+<td style="text-align: right;">78.48 ± 0.38</td>
+<td style="text-align: right;">65.62 ± 0.83</td>
+<td style="text-align: right;">78.79 ± 0.54</td>
+<td style="text-align: right;">+13.18 ± 0.42</td>
+</tr>
+<tr>
+<td>Hidden</td>
+<td style="text-align: right;">63.89 ± 0.43</td>
+<td style="text-align: right;">51.86 ± 1.08</td>
+<td style="text-align: right;">63.32 ± 0.94</td>
+<td style="text-align: right;">+11.47 ± 0.32</td>
+</tr>
+<tr>
+<td>C-HyperNet</td>
+<td style="text-align: right;">80.22 ± 0.40</td>
+<td style="text-align: right;">71.14 ± 0.92</td>
+<td style="text-align: right;">73.92 ± 0.78</td>
+<td style="text-align: right;">+2.78 ± 0.51</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Query–circuit controls (Table 5).</strong> The matched condition uses the same checkpoints and 25,000 held-out predictions as Table 3. At inference, a within-family swap changes 2,969 parsed first tactics, but only 193 answers switch between correct and incorrect. Masking removes the circuit token from cross-attention.</p></section></article>
+    </div>
+  </main>
+  <footer class="site-footer"><span>Circuit-HyperNet</span><span>Learning to Generate Weight Updates from Model Circuits</span><a href="#top">Back to top ↑</a></footer>
+  <dialog id="figure-dialog" aria-labelledby="figure-dialog-title">
+    <div class="dialog-header"><h2 id="figure-dialog-title">Figure 1</h2><div class="dialog-actions"><button id="figure-zoom" type="button" aria-pressed="false">Actual size</button><button id="figure-close" type="button" autofocus>Close <span aria-hidden="true">×</span></button></div></div>
+    <div class="figure-scroll"><img src="assets/circuit_story_en.svg" width="1200" height="920" alt="Three scenarios connecting internal computation, model errors, and parameter updates"></div>
+  </dialog>
+</body>
+</html>

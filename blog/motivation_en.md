@@ -1,0 +1,31 @@
+## 1. Introduction
+
+A hypernetwork (HyperNet) learns to generate the parameters of another neural network ([Ha et al., 2017](https://openreview.net/forum?id=rkpACe1lx)). What information should guide it when adapting a model to a new problem? Text-to-LoRA generates an adapter from a natural-language description of a task ([Charakorn et al., 2025](https://proceedings.mlr.press/v267/charakorn25a.html)). For a single question, [Khan et al. (2026)](https://arxiv.org/html/2610.01934v1#S3.SS1) generate a weight update from the hidden states that a frozen language model produces while encoding the question.
+
+Once the model attempts an answer, we have another source of information. We can examine which features were active as the model generated each token and estimate how they contributed to its predictions. Can the computation behind a first attempt help a hypernetwork generate a weight update that improves the second?
+
+A local attribution graph, which we call a *circuit*, estimates how internal features contribute to one another and to a particular output ([Ameisen et al., 2025](https://transformer-circuits.pub/2025/attribution-graphs/methods.html)). In Circuit-based Reasoning Verification (CRV), [Zhao et al. (2026)](https://proceedings.iclr.cc/paper_files/paper/2026/hash/c7b5a35ea98b62512a869c19ea7b03cb-Abstract-Conference.html) trained a classifier on attribution graph features to predict whether each reasoning step was correct. In two arithmetic examples, they also corrected errors by intervening on individual transcoder features. We ask whether a hypernetwork can learn to generate corrections across problems.
+
+![From diagnosis to learned updates](assets/circuit_story_en.svg)
+
+*Figure 1. Three settings for model correction. An agent can target a recurring failure (top). Other errors lack a clear pattern (middle). C-HyperNet learns from correct answers to generate a temporary weight update from a query and its circuit (bottom).*
+
+One way to correct an error is to trace its cause. In a study of Weight-Space Programming (WSP), an agent investigated why Qwen3.5-0.8B repeatedly generated the same reasoning steps and tested weight edits to reduce the repetition ([Takehi et al., 2026](https://rikiyat.github.io/blog/weight-space-programming/)). An agent can also discover a recurring failure itself. In a multimodal safety study, the agent generated diagnostic examples, identified patterns of unsafe behavior, and tested edits ([Yousaf et al., 2026](https://amrit-singh-bedi.github.io/blog-safety-alignment.html)).
+
+For many ordinary mistakes, we can tell that the answer is wrong without seeing a clear pattern across failures. A reference answer still provides a training signal. We use it to teach a hypernetwork how to turn the model’s first computation into a weight update, without asking for a diagnosis of each error (Figure 1). Learning an update rule across problems follows the emphasis on learning from experience in *The Bitter Lesson* ([Sutton, 2019](https://www.cs.utexas.edu/~eunsol/courses/data/bitter_lesson.pdf)).
+
+We call our approach **Circuit-HyperNet (C-HyperNet)**. Following CRV and [CodeCircuit](https://arxiv.org/html/2602.07080v1#S3.SS2) (He et al., 2026), we summarize the circuit from the base model’s first attempt as a fixed-length vector. HyperNet reads this vector and the original query and generates a temporary low-rank weight update ([LoRA](https://openreview.net/forum?id=nZeVKeeFYf9), Hu et al., 2022). The base model then attempts the same problem again. During training, we backpropagate the loss on the reference answer through the generated update to train HyperNet. At inference time, the model needs no feedback on whether its first answer was correct.
+
+Why might the circuit help? For a linear layer with input $h$, a weight update $\Delta W$ changes the output by $\Delta W h$. The same update can therefore have very different effects on different problems. A summary of the features active on the first attempt may help HyperNet predict which updates will be effective on this problem.
+
+We study three questions.
+
+**RQ1. Do circuits help on new problems within familiar tasks?** Two Lean proofs may involve different propositions yet require the same logical operation. [Zhou et al. (2026)](https://proceedings.iclr.cc/paper_files/paper/2026/hash/7644353d580a9e027e0069d6480d971b-Abstract-Conference.html) find that tasks with similar logical structures share patterns in how their internal representations evolve. If circuits capture such patterns, HyperNet may associate them with updates that work across problems.
+
+Across four atomic Lean tasks, C-HyperNet achieves 71.14% first-tactic accuracy, compared with 68.78% for a query-only hypernetwork. The Hidden baseline projects first-pass hidden states to the same dimension as the circuit vector and achieves 51.86%. How we represent the first attempt appears to matter.
+
+**RQ2. Can circuits help HyperNet combine familiar skills in new ways?** A problem can be unfamiliar as a whole while eliciting familiar patterns of computation. For example, given $P$ and $Q$, a proof of $(P\land Q)\lor R$ can first construct $P\land Q$ and then introduce the disjunction. Even a failed attempt may retain traces of both operations. These traces could link the new problem to atomic tasks the hypernetwork has already seen. They could also link different combinations that share an operation.
+
+With both hypernetworks trained on atomic tasks alone, C-HyperNet scores 6.50% on compositional problems and Query-only scores 2.60%. When we train on four composition families and test on the fifth, the corresponding five-fold means are 13.39% and 7.28%. We use probes and feature ablations to examine how HyperNet might help the base model combine these skills.
+
+**RQ3. Can a hypernetwork trained to modify a model also help us understand it?** We remove candidate features from the circuit and measure how task-specific features in C-HyperNet respond. We use these responses to help select nodes for ablation in the original base model. Across four atomic tasks, the estimated mean ratio of target accuracy loss to changes on the other tasks rises from 3.62 for direct selection to 5.04 with C-HyperNet’s help.

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Selecting and testing base-model features · Circuit-HyperNet</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=25">
+</head>
+<body>
+  <a class="skip-link" href="#note-content">Skip to note</a>
+  <header class="site-header">
+    <a class="wordmark" href="index.html#top"><svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true"><path d="M7 8 16 5 25 13 16 25 7 20 7 8 16 15 25 13M16 5v20M7 20l18-7" fill="none" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor"><circle cx="7" cy="8" r="3"/><circle cx="16" cy="5" r="3"/><circle cx="25" cy="13" r="3"/><circle cx="16" cy="25" r="3"/><circle cx="7" cy="20" r="3"/></g><circle cx="16" cy="15" r="3" fill="#cb9d86"/></svg><span>Circuit-HyperNet</span></a>
+    <a class="header-link" href="index.html#section-5-2">Back to article <span aria-hidden="true">←</span></a>
+  </header>
+  <main class="note-main" id="note-content">
+    <div class="note-header">
+      <a class="note-back" href="index.html#section-5-2"><span aria-hidden="true">←</span> Back to Section 5.2 · Functional nodes</a>
+      <h1>Selecting and testing base-model features</h1>
+      <div class="note-meta"><span>Circuit-HyperNet</span><span class="meta-divider" aria-hidden="true">·</span><a href="localization_results_en.md" download>Download Markdown <span aria-hidden="true">↓</span></a></div>
+    </div>
+    <article class="note-body article" aria-label="Selecting and testing base-model features">
+<p><strong>Task readouts.</strong> For each target we seek a group of C-HyperNet features whose ablation reduces target accuracy by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>≥</mo><mn>40</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">L\geq40\%</annotation></semantics></math> with a gap <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>−</mo><mi>C</mi></mrow><annotation encoding="application/x-tex">L-C</annotation></semantics></math> of more than 10 percentage points. For OR-R, no group met both criteria. Among groups that passed the SAE fidelity check and had positive <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>−</mo><mi>C</mi></mrow><annotation encoding="application/x-tex">L-C</annotation></semantics></math>, we chose the one with the largest <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>−</mo><mi>C</mi></mrow><annotation encoding="application/x-tex">L-C</annotation></semantics></math>. The OR-R readout remains exploratory.</p>
+<p><strong>Selecting base-model groups.</strong> Direct ranks groups with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">L&gt;0</annotation></semantics></math> by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>. Joint combines base-model attribution with the new SAE readout and matches Direct’s group size. On development data, Joint prioritizes groups with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>≥</mo><mn>40</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">L\geq40\%</annotation></semantics></math> before ranking by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>. Because the selection criteria also differ, we cannot isolate the contribution of the readout.</p>
+<p><strong>Evaluation on fresh problems.</strong> For each target, we ablated the two fixed groups separately in the original base model without LoRA. Table 12 reports the counts used to compute Table 9.</p>
+<p><strong>Paired comparison.</strong> We report paired intervals for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo>=</mo><msub><mi>L</mi><mrow><mi mathvariant="normal">J</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi></mrow></msub><msub><mi>C</mi><mrow><mi mathvariant="normal">D</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">t</mi></mrow></msub><mo>−</mo><msub><mi>L</mi><mrow><mi mathvariant="normal">D</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">t</mi></mrow></msub><msub><mi>C</mi><mrow><mi mathvariant="normal">J</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">G=L_{\mathrm{Joint}}C_{\mathrm{Direct}}-L_{\mathrm{Direct}}C_{\mathrm{Joint}}</annotation></semantics></math>, using fractions for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math>. When both values of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math> are positive, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math> has the same sign as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mrow><mi mathvariant="normal">J</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi></mrow></msub><mo>−</mo><msub><mi>R</mi><mrow><mi mathvariant="normal">D</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">R_{\mathrm{Joint}}-R_{\mathrm{Direct}}</annotation></semantics></math>.</p>
+<p><strong>Table 12.</strong> Correct answers before and after ablation in the original base model. Each four-tuple gives the counts for AND, OR-L, OR-R, and ID, in order (100 problems per task). The last column gives the paired 95% interval for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math>.</p>
+<div class="result-table" role="region" aria-label="Results table; scroll horizontally if needed" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Target</th>
+<th scope="col" style="text-align: right;">Before</th>
+<th scope="col" style="text-align: right;">Direct ablation</th>
+<th scope="col" style="text-align: right;">Joint ablation</th>
+<th scope="col" style="text-align: right;">95% interval for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AND</td>
+<td style="text-align: right;">34/34/39/65</td>
+<td style="text-align: right;">23/33/28/73</td>
+<td style="text-align: right;">22/33/28/71</td>
+<td style="text-align: right;">[−0.00061, 0.02341]</td>
+</tr>
+<tr>
+<td>OR-L</td>
+<td style="text-align: right;">35/41/36/72</td>
+<td style="text-align: right;">38/24/40/74</td>
+<td style="text-align: right;">37/23/40/74</td>
+<td style="text-align: right;">[−0.00283, 0.01444]</td>
+</tr>
+<tr>
+<td>OR-R</td>
+<td style="text-align: right;">46/31/25/68</td>
+<td style="text-align: right;">29/20/8/35</td>
+<td style="text-align: right;">48/36/12/48</td>
+<td style="text-align: right;">[−0.00383, 0.18182]</td>
+</tr>
+<tr>
+<td>ID</td>
+<td style="text-align: right;">35/38/35/72</td>
+<td style="text-align: right;">29/34/29/29</td>
+<td style="text-align: right;">34/36/29/31</td>
+<td style="text-align: right;">[−0.00103, 0.06744]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Scope.</strong> Ablation measures which features affect performance. Choosing where to edit weights is a separate question. In factual knowledge editing, <a target="_blank" rel="noopener noreferrer" href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/3927bbdcf0e8d1fa8aa23c26f358a281-Abstract-Conference.html">Hase et al. (2023)</a> found that causal tracing did not reliably predict which MLP layer would be most effective to edit.</p>
+    </article>
+  </main>
+  <footer class="site-footer"><span>Circuit-HyperNet</span><span>Article excerpt</span><a href="index.html#section-5-2">Back to article ←</a></footer>
+</body>
+</html>

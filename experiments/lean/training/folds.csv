@@ -1,0 +1,26 @@
+method,held_out,scheduled_run_steps,validation_total,base_lr,generator_lr,query_lr_multiplier,side_mlp_lr_multiplier,raw_encoder_lr,raw_output_lr,gate,kd_weight
+Direct SFT,T_and_or,38000,2000,1.5e-05,,,,,,,0.5
+Direct SFT,T_or_and,12000,2000,1.5e-05,,,,,,,0.5
+Direct SFT,T_and_or_and,12000,2000,7.5e-06,,,,,,,0.25
+Direct SFT,T_nested_and,12000,2000,1.5e-05,,,,,,,0.25
+Direct SFT,T_nested_or,12000,2000,1.5e-05,,,,,,,0.25
+Query-only,T_and_or,12000,2000,,5e-05,1.0,,,,0.5,0.25
+Query-only,T_or_and,12000,2000,,2.5e-05,0.5,,,,0.5,0.25
+Query-only,T_and_or_and,12000,2000,,5e-05,1.0,,,,0.5,0.25
+Query-only,T_nested_and,12000,2000,,2.5e-05,0.5,,,,0.5,0.25
+Query-only,T_nested_or,12000,2000,,2.5e-05,0.5,,,,0.5,0.25
+Raw-weight,T_and_or,12000,2000,,1.875e-05,0.5,,0.0002,0.0005,0.375,0.25
+Raw-weight,T_or_and,12000,2000,,2.5e-05,0.5,,0.0002,0.0005,0.375,0.25
+Raw-weight,T_and_or_and,12000,2000,,1.875e-05,0.5,,0.0002,0.0005,0.375,0.25
+Raw-weight,T_nested_and,12000,2000,,1.875e-05,0.5,,0.0002,0.0005,0.375,0.25
+Raw-weight,T_nested_or,12000,2000,,2.5e-05,0.5,,0.0002,0.0005,0.375,0.25
+Hidden,T_and_or,12000,2000,,2.5e-05,0.25,4.0,,,0.5,0.25
+Hidden,T_or_and,12000,2000,,2.5e-05,0.5,2.0,,,0.5,0.25
+Hidden,T_and_or_and,12000,2000,,2.5e-05,0.5,2.0,,,0.5,0.25
+Hidden,T_nested_and,12000,2000,,2.5e-05,0.25,4.0,,,0.5,0.25
+Hidden,T_nested_or,12000,2000,,2.5e-05,0.5,2.0,,,0.5,0.25
+C-HyperNet,T_and_or,12000,2000,,2.5e-05,0.25,4.0,,,0.5,0.25
+C-HyperNet,T_or_and,12000,2000,,2.5e-05,0.5,2.0,,,0.5,0.25
+C-HyperNet,T_and_or_and,12000,2000,,2.5e-05,0.5,2.0,,,0.5,0.25
+C-HyperNet,T_nested_and,12000,2000,,2.5e-05,0.25,4.0,,,0.5,0.25
+C-HyperNet,T_nested_or,12000,2000,,2.5e-05,0.5,2.0,,,0.5,0.25

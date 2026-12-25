@@ -1,0 +1,83 @@
+{
+  "backbone": {
+    "model": "Qwen3-4B",
+    "training_data": "RE-ARC",
+    "original_checkpoint_step": 130,
+    "direct_sft": {
+      "checkpoint_step": 65,
+      "global_batch_size": 256,
+      "peak_lr": 1e-5,
+      "warmup_steps": 4,
+      "weight_decay": 0.1
+    }
+  },
+  "direct_generators": {
+    "checkpoint_step": 300,
+    "seed": 42,
+    "training_rows": 3200,
+    "global_batch_size": 256,
+    "prompt_hidden_dim": 2560,
+    "generator_hidden_dim": 1280,
+    "blocks": 12,
+    "head_dim": 128,
+    "lora_rank": 16,
+    "lora_alpha": 32,
+    "lora_gate_max": 0.25,
+    "lora_gate_warmup_steps": 75,
+    "optimizer": "AdamW",
+    "betas": [0.9, 0.98],
+    "weight_decay": 0.0,
+    "max_grad_norm": 0.5,
+    "trunk_peak_lr": 2.5e-5,
+    "lr_schedule_steps": 650,
+    "warmup_fraction": 0.03,
+    "effective_delta_l2": 1e-4,
+    "base_preservation_coefficient": 0.5,
+    "query_only": {
+      "circuit_branch_enabled": false,
+      "trainable_parameters": 397322528
+    },
+    "circuit_hypernet": {
+      "circuit_vector_dim": 59,
+      "circuit_peak_lr": 5e-5,
+      "trainable_parameters": 496202144,
+      "shuffle_seed": 42,
+      "external_lora_multiplier": 1.0
+    }
+  },
+  "ttft": {
+    "backbone": "Original",
+    "adapter": "rsLoRA",
+    "rank": 256,
+    "augmented_examples_per_task": 128,
+    "generated_initialization": {
+      "input": "canonical view of the first test input",
+      "rank": 16
+    },
+    "standard_and_query_only": {
+      "updates_per_task": 128,
+      "lora_alpha": 32,
+      "lora_dropout": 0.0,
+      "optimizer": "AdamW",
+      "peak_lr": 2e-5,
+      "lr_schedule": "cosine",
+      "warmup_ratio": 0.1,
+      "max_grad_norm": 1.0,
+      "weight_decay": 0.0
+    },
+    "circuit_hypernet_peak_lr": 2.5e-5
+  },
+  "evaluation": {
+    "split": "ARC-AGI-1 public validation",
+    "task_count": 400,
+    "test_input_count": 419,
+    "transformed_views_per_input": 16,
+    "canonical_views_per_input": 1,
+    "canonical_in_vote": false,
+    "decoding": "constrained_greedy",
+    "temperature": 0,
+    "max_new_tokens": 1024,
+    "metric": "selected_exact@2",
+    "aggregation": "mean over inputs within each task, then mean over tasks"
+  }
+}

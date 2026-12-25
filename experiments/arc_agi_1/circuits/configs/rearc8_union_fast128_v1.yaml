@@ -1,0 +1,54 @@
+format_version: nvarc_rearc_transcoder_union_v3
+
+base:
+  label: rearc8_s42_e10_step130
+  run_name: rearc8_seed42_base
+  source_step: 130
+  hf_checkpoint: outputs/nvarc/qwen3_4b_sft/rearc_scale_coord/rearc_scale/hf/r8_s42/step_130-hf
+  tokenizer: base_models/qwen/Qwen3-4B-Thinking-2507-16t
+  identity_file: outputs/arc_base.json
+
+data:
+  train_path: datasets/nvarc/derived/rearc8_union_fast128_v1/hf/train
+  validation_path: datasets/nvarc/derived/arc1_clean_sft_v1/arc1_safe_validation
+  expected_train_rows: 13523
+  expected_train_puzzles: 800
+  expected_train_events: 48692
+  expected_validation_rows: 684
+  expected_validation_puzzles: 114
+  expected_validation_events: 3006
+  max_sequence_length: 16384
+  seed: 24
+
+traces:
+  train_root: outputs/nvarc/circuit_stage_a/rearc8_union_fast128/traces/train
+  validation_root: outputs/nvarc/circuit_stage_a/rearc8_union_fast128/traces/validation
+  max_new_tokens: 1024
+  rows_per_file: 16
+
+model:
+  public_transcoder_root: base_models/sae/mwhanna/qwen3-4b-transcoders
+  native_model: base_models/qwen/Qwen3-4B
+  output_root: outputs/nvarc/circuit_stage_a/rearc8_union_fast128/transcoders
+  d_model: 2560
+  d_feature: 163840
+  num_layers: 36
+  sparsity_coeff: 8.0
+  c_coeff: 4.0
+  decoder_norm_min: 1.0e-8
+
+training:
+  effective_tokens: 8192
+  updates_per_block: 32
+  beta1: 0.9
+  beta2: 0.999
+  eps: 1.0e-8
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  warmup_fraction: 0.02
+  cooldown_fraction: 0.20
+  resumable_percent: 5
+  candidate_percent: 10
+  learning_rate_candidates: [5.0e-6, 1.0e-5, 2.0e-5]
+  activation_dtype: bfloat16
+  matrix_compute: fp32_tf32
